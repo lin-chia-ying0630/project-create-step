@@ -333,19 +333,21 @@ ALTER TABLE new_contract.outbox_event MODIFY COLUMN payload_json json NOT NULL C
 ALTER TABLE new_contract.outbox_event MODIFY COLUMN occurred_at timestamp(6) NOT NULL COMMENT '發生時間';
 ALTER TABLE new_contract.outbox_event MODIFY COLUMN published_at timestamp(6) NULL COMMENT '資料欄位：發布時間';
 ALTER TABLE new_contract.outbox_event MODIFY COLUMN retry_count int NOT NULL DEFAULT '0' COMMENT '資料欄位：重試件數';
-ALTER TABLE new_contract.pending_business_lock COMMENT='待處理案件鎖';
-ALTER TABLE new_contract.pending_business_lock MODIFY COLUMN function_code varchar(50) NOT NULL COMMENT '功能代碼';
-ALTER TABLE new_contract.pending_business_lock MODIFY COLUMN unique_key varchar(200) NOT NULL COMMENT '資料欄位：唯一金鑰';
-ALTER TABLE new_contract.pending_business_lock MODIFY COLUMN case_id varchar(36) NOT NULL COMMENT '資料欄位：案件識別碼';
-ALTER TABLE new_contract.pending_business_lock MODIFY COLUMN created_at timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '新增時間';
-ALTER TABLE new_contract.platform_audit_event COMMENT='平台稽核事件';
-ALTER TABLE new_contract.platform_audit_event MODIFY COLUMN audit_event_id varchar(36) NOT NULL COMMENT '稽核事件識別碼';
-ALTER TABLE new_contract.platform_audit_event MODIFY COLUMN module_code varchar(50) NOT NULL COMMENT '資料欄位：模組代碼';
-ALTER TABLE new_contract.platform_audit_event MODIFY COLUMN operation_type varchar(30) NOT NULL COMMENT '作業類型';
-ALTER TABLE new_contract.platform_audit_event MODIFY COLUMN operator_id varchar(100) NOT NULL COMMENT '操作人員';
-ALTER TABLE new_contract.platform_audit_event MODIFY COLUMN request_id varchar(36) NOT NULL COMMENT '請求識別碼';
-ALTER TABLE new_contract.platform_audit_event MODIFY COLUMN result_code varchar(20) NOT NULL COMMENT '處理結果代碼';
-ALTER TABLE new_contract.platform_audit_event MODIFY COLUMN occurred_at timestamp(6) NOT NULL COMMENT '發生時間';
+-- V1 的平台表刻意建立在 Flyway 連線的預設 schema；Northflank addon 的預設 schema
+-- 不是固定的 new_contract，因此此處維持未限定名稱，讓 upgrade 與 fresh install 使用同一契約。
+ALTER TABLE pending_business_lock COMMENT='待處理案件鎖';
+ALTER TABLE pending_business_lock MODIFY COLUMN function_code varchar(50) NOT NULL COMMENT '功能代碼';
+ALTER TABLE pending_business_lock MODIFY COLUMN unique_key varchar(200) NOT NULL COMMENT '資料欄位：唯一金鑰';
+ALTER TABLE pending_business_lock MODIFY COLUMN case_id varchar(36) NOT NULL COMMENT '資料欄位：案件識別碼';
+ALTER TABLE pending_business_lock MODIFY COLUMN created_at timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '新增時間';
+ALTER TABLE platform_audit_event COMMENT='平台稽核事件';
+ALTER TABLE platform_audit_event MODIFY COLUMN audit_event_id varchar(36) NOT NULL COMMENT '稽核事件識別碼';
+ALTER TABLE platform_audit_event MODIFY COLUMN module_code varchar(50) NOT NULL COMMENT '資料欄位：模組代碼';
+ALTER TABLE platform_audit_event MODIFY COLUMN operation_type varchar(30) NOT NULL COMMENT '作業類型';
+ALTER TABLE platform_audit_event MODIFY COLUMN operator_id varchar(100) NOT NULL COMMENT '操作人員';
+ALTER TABLE platform_audit_event MODIFY COLUMN request_id varchar(36) NOT NULL COMMENT '請求識別碼';
+ALTER TABLE platform_audit_event MODIFY COLUMN result_code varchar(20) NOT NULL COMMENT '處理結果代碼';
+ALTER TABLE platform_audit_event MODIFY COLUMN occurred_at timestamp(6) NOT NULL COMMENT '發生時間';
 ALTER TABLE new_contract.policy_issuance_reversal_audit COMMENT='保單製發撤回稽核';
 ALTER TABLE new_contract.policy_issuance_reversal_audit MODIFY COLUMN reversal_audit_id varchar(36) NOT NULL COMMENT '資料欄位：撤回稽核識別碼';
 ALTER TABLE new_contract.policy_issuance_reversal_audit MODIFY COLUMN policy_no varchar(32) NOT NULL COMMENT '保單號碼';
