@@ -1,4 +1,4 @@
-import { get, request } from '../../../shared/api/apiClient'
+import { get, jsonRequest } from '../../../shared/api/apiClient'
 import type { PremiumDuePreview, RemittanceSlipRequest } from '../types/premiumPayment'
 import type { ReviewSubmissionResult } from '../../review/types/review'
 export const premiumPaymentApi = {
@@ -12,10 +12,8 @@ export const premiumPaymentApi = {
     command: RemittanceSlipRequest,
     key: string,
   ): Promise<ReviewSubmissionResult> {
-    return request('/api/v1/new-contract/remittance-slips', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
-      body: JSON.stringify(command),
+    return jsonRequest('/api/v1/new-contract/remittance-slips', 'POST', command, {
+      'Idempotency-Key': key,
     })
   },
 }

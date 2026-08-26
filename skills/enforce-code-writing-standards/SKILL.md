@@ -19,10 +19,11 @@ description: Enforce readable and consistent Java, Spring, MyBatis XML, Vue, Typ
 8. SCSS 共用 token、mixin 與基礎元件樣式；feature 不重複定義全域 token。
    相同用途的頁面寬度、查詢列欄寬、輸入欄、下拉選單與按鈕長寬高必須由 shared 樣式／元件統一管理，feature scoped style 不得覆寫。
 9. 所有裝置共用同一份頁面與功能，支援至少 320px viewport；驗證導覽、表單、表格、分頁及主要操作會依空間重排但不消失。
-10. 註解說明原因、契約、副作用與非直覺規則，不逐字翻譯程式。
-11. 執行本 skill 檢查、formatter、type-check、test 及 build；只修本次範圍或明確列出既有債務。
-12. 修改根目錄 Workflow、README 或任何 Skill 後，執行 Workflow／Skill 一致性檢查，確認路由、metadata、連結、禁止條款及實際目錄同步。
-13. 準備把 Skills 搬到其他專案時，執行可搬移性掃描；Skill 內不得保留來源 repository 名稱、固定 module、機器絕對路徑、來源 schema 或舊 package root。
+10. 每個 route 只承載一個主要功能；清單頁的新增、修改、刪除或權限設定等延伸操作，優先共用同一個具模式狀態的彈窗，不在主頁堆疊多個大型表單區塊。
+11. 註解說明原因、契約、副作用與非直覺規則，不逐字翻譯程式。
+12. 執行本 skill 檢查、formatter、type-check、test 及 build；只修本次範圍或明確列出既有債務。
+13. 修改根目錄 Workflow、README 或任何 Skill 後，執行 Workflow／Skill 一致性檢查，確認路由、metadata、連結、禁止條款及實際目錄同步。
+14. 準備把 Skills 搬到其他專案時，執行可搬移性掃描；Skill 內不得保留來源 repository 名稱、固定 module、機器絕對路徑、來源 schema 或舊 package root。
 
 ## 不可違反
 
@@ -33,6 +34,7 @@ description: Enforce readable and consistent Java, Spring, MyBatis XML, Vue, Typ
 - 每個 function 有能解釋目的的註解；override、accessor 仍至少由 interface／class 契約涵蓋。
 - 新增共用元件前至少確認兩個相同責任的使用者；只相似但契約不同者不合併。
 - 不以固定桌面寬度完成頁面；不得讓 body 產生水平捲動，也不得以縮小字體取代正確的響應式重排。
+- 不在同一主頁堆疊新增表單、逐筆修改表單與權限矩陣；延伸操作應由清單操作開啟共用彈窗。
 
 ## 驗證
 

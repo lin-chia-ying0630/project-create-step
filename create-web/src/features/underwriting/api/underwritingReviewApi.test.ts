@@ -9,9 +9,7 @@ describe('underwritingReviewApi outcome cache', () => {
 
   it('相同核保結果請求只向後端取得一次', async () => {
     const outcomes = [{ decisionCode: 'APPROVED' }]
-    const fetchMock = vi.fn().mockResolvedValue(
-      Response.json({ success: true, data: outcomes }),
-    )
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ success: true, data: outcomes }))
     vi.stubGlobal('fetch', fetchMock)
 
     await expect(

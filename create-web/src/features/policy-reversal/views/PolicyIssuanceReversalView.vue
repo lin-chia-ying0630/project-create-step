@@ -3,6 +3,8 @@ import { computed, onMounted, ref } from 'vue'
 import PageNavigator from '../../../shared/components/PageNavigator.vue'
 import QueryListPanels from '../../../shared/components/QueryListPanels.vue'
 import SortableTableHeader from '../../../shared/components/SortableTableHeader.vue'
+import StatusMessage from '../../../shared/components/StatusMessage.vue'
+import { createEmptyPageResult } from '../../../shared/utils/pagination'
 import { policyReversalApi } from '../api/policyReversalApi'
 import type { PolicyReversalPage, PolicyReversalPreview } from '../types/policyReversal'
 
@@ -14,13 +16,7 @@ const loading = ref(false)
 const error = ref<string | null>(null)
 const success = ref<string | null>(null)
 const preview = ref<PolicyReversalPreview | null>(null)
-const policyPage = ref<PolicyReversalPage>({
-  items: [],
-  totalItems: 0,
-  page: 1,
-  pageSize: 10,
-  totalPages: 0,
-})
+const policyPage = ref<PolicyReversalPage>(createEmptyPageResult())
 const sortField = ref('policyNo')
 const sortDirection = ref<'asc' | 'desc'>('asc')
 
@@ -216,8 +212,8 @@ onMounted(() => loadPolicies(1))
       </template>
     </QueryListPanels>
 
-    <p v-if="error" class="error">{{ error }}</p>
-    <p v-if="success" class="success">{{ success }}</p>
+    <StatusMessage :message="error" type="error" />
+    <StatusMessage :message="success" type="success" />
 
     <template v-if="preview">
       <section class="panel section-gap grid">

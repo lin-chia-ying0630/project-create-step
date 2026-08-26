@@ -3,12 +3,18 @@ package tw.com.insurance.batch.underwriting.validation;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
 import tw.com.insurance.batch.underwriting.domain.ApplicationCandidate;
 import tw.com.insurance.batch.underwriting.domain.ValidationIssue;
 
-public final class BasicPolicyValidator {
+@Component
+@Order(10)
+public final class BasicPolicyValidator implements UnderwritingValidationRule {
 	/** 檢查要保案件的必填欄位、金額範圍及日期先後關係。 */
-	public List<ValidationIssue> validate(ApplicationCandidate candidate) {
+	@Override
+	public List<ValidationIssue> validate(UnderwritingValidationContext context) {
+		ApplicationCandidate candidate = context.candidate();
 		var issues = new ArrayList<ValidationIssue>();
 		if (isBlank(candidate.applicationNo()) || isBlank(candidate.applicantCustomerId())
 				|| isBlank(candidate.insuredCustomerId()) || isBlank(candidate.productCode())

@@ -98,6 +98,80 @@ class WorkflowConsistencyTest(unittest.TestCase):
         self.assertEqual(1, len(errors))
         self.assertIn("references/details.md", errors[0])
 
+    def test_skill_entrypoint_copy_is_rejected(self) -> None:
+        """`.agents/skills` 若放可編輯副本而非 symlink，必須阻擋。"""
+        with tempfile.TemporaryDirectory() as directory:
+            repository_root = Path(directory)
+            skill_dir = repository_root / "skills" / "example-skill"
+            skill_dir.mkdir(parents=True)
+            copied_entrypoint = repository_root / ".agents" / "skills" / "example-skill"
+            copied_entrypoint.mkdir(parents=True)
+            errors: list[str] = []
+
+            CHECKER.validate_skill_entrypoints(repository_root, [skill_dir], errors)
+
+        self.assertEqual(1, len(errors))
+        self.assertIn("只能使用 symlink", errors[0])
+
+    def test_skill_entrypoint_symlink_to_source_is_allowed(self) -> None:
+        """指向 `skills/` 唯一來源的 symlink 應通過。"""
+        with tempfile.TemporaryDirectory() as directory:
+            repository_root = Path(directory)
+            skill_dir = repository_root / "skills" / "example-skill"
+            skill_dir.mkdir(parents=True)
+            entrypoint_root = repository_root / ".agents" / "skills"
+            entrypoint_root.mkdir(parents=True)
+            (entrypoint_root / "example-skill").symlink_to(Path("../../skills/example-skill"))
+            errors: list[str] = []
+
+            CHECKER.validate_skill_entrypoints(repository_root, [skill_dir], errors)
+
+        self.assertEqual([], errors)
+
+    def test_ci_contract_rejects_unpinned_action_and_missing_checks(self) -> None:
+        """CI 若使用浮動 Action tag 或漏掉治理命令，必須同時回報。"""
+        with tempfile.TemporaryDirectory() as directory:
+            repository_root = Path(directory)
+            workflow_dir = repository_root / ".github" / "workflows"
+            workflow_dir.mkdir(parents=True)
+            (workflow_dir / "ci.yml").write_text(
+                "steps:\n  - uses: actions/checkout@v4\n",
+                encoding="utf-8",
+            )
+            errors: list[str] = []
+
+            CHECKER.validate_ci_contract(repository_root, "", errors)
+
+        self.assertTrue(any("未鎖定 40 碼" in error for error in errors))
+        self.assertEqual(len(CHECKER.REQUIRED_CI_COMMANDS), sum("必要治理檢查" in error for error in errors))
+
+    def test_real_module_contract_rejects_missing_wrapper_lock_and_ci_commands(self) -> None:
+        """文件寫了模組名稱仍不夠；缺 wrapper、lockfile 或 CI 命令都必須失敗。"""
+        with tempfile.TemporaryDirectory() as directory:
+            repository_root = Path(directory)
+            (repository_root / "pom.xml").write_text(
+                "<project><modules><module>sample-api</module></modules></project>",
+                encoding="utf-8",
+            )
+            api_dir = repository_root / "sample-api"
+            api_dir.mkdir()
+            (api_dir / "pom.xml").write_text("<project/>", encoding="utf-8")
+            web_dir = repository_root / "sample-web"
+            web_dir.mkdir()
+            (web_dir / "package.json").write_text("{}", encoding="utf-8")
+            errors: list[str] = []
+
+            CHECKER.validate_real_modules(
+                repository_root,
+                "模組為 `sample-api` 與 `sample-web`。",
+                "",
+                errors,
+            )
+
+        self.assertTrue(any("mvnw" in error for error in errors))
+        self.assertTrue(any("package-lock.json" in error for error in errors))
+        self.assertEqual(2, sum("CI 未包含" in error for error in errors))
+
 
 if __name__ == "__main__":
     unittest.main()

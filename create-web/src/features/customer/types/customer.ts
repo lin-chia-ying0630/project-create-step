@@ -1,7 +1,17 @@
+import type { PageResult } from '../../../shared/types/common'
+
 /** 客戶建檔 feature 的 transport contract。 */
+export type CustomerIdentityType =
+  | 'NATIONAL_ID'
+  | 'RESIDENT_CERTIFICATE'
+  | 'PASSPORT'
+  | 'BUSINESS_REGISTRATION_NO'
+
+export type AddressRegionCode = 'TAIWAN' | 'FOREIGN'
+
 export interface CreateCustomerRequest {
   customerTypeCode: '1' | '2'
-  identityTypeCode: string
+  identityTypeCode: CustomerIdentityType
   identityNo: string
   customerName: string
   genderCode: string | null
@@ -12,10 +22,20 @@ export interface CreateCustomerRequest {
   organizationTypeCode: string | null
   nationalityCode: string
   residencyCountryCode: string
+  registeredPhone: string
+  contactPhone: string
+  companyPhone: string
   mobilePhone: string
   email: string
+  registeredAddressRegionCode: AddressRegionCode
+  registeredPostalCode: string
+  registeredAddress: string
+  addressRegionCode: AddressRegionCode
   postalCode: string
   contactAddress: string
+  companyAddressRegionCode: AddressRegionCode
+  companyPostalCode: string
+  companyAddress: string
   occupationCode: string
   sourceOfFundsCode: string
   insurancePurposeCode: string
@@ -29,7 +49,10 @@ export interface CustomerResult {
   customerName: string
   genderCode: string | null
   birthDate: string | null
-  maskedMobilePhone: string
+  maskedRegisteredPhone: string | null
+  maskedContactPhone: string | null
+  maskedCompanyPhone: string | null
+  maskedMobilePhone: string | null
   maskedEmail: string
   recordStatus: string
   recordVersion: number
@@ -47,10 +70,16 @@ export interface CustomerSummary {
   reviewerId: string | null
   reviewedAt: string | null
 }
-export interface CustomerPage {
-  items: CustomerSummary[]
-  totalItems: number
-  page: number
-  pageSize: number
-  totalPages: number
+export type CustomerPage = PageResult<CustomerSummary>
+export interface CustomerEditDetail {
+  customerId: string
+  recordVersion: number
+  customer: CreateCustomerRequest
+}
+export interface UpdateCustomerRequest {
+  recordVersion: number
+  customer: CreateCustomerRequest
+}
+export interface DeleteCustomerRequest {
+  recordVersion: number
 }

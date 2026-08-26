@@ -1,4 +1,4 @@
-import { get, request } from '../../../shared/api/apiClient'
+import { get, jsonRequest } from '../../../shared/api/apiClient'
 import type { ReviewSubmissionResult } from '../../review/types/review'
 import type {
   UnderwritingDecisionRequest,
@@ -50,10 +50,6 @@ export const underwritingReviewApi = {
     return outcomeRequest
   },
   submit(command: UnderwritingDecisionRequest): Promise<ReviewSubmissionResult> {
-    return request('/api/v1/new-contract/underwriting-reviews/decisions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(command),
-    })
+    return jsonRequest('/api/v1/new-contract/underwriting-reviews/decisions', 'POST', command)
   },
 }

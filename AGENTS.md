@@ -14,8 +14,9 @@
 3. 變更應形成可驗證的完整切片，包含必要的文件、設定、實作與檢查。
 4. 保留使用者既有變更，不修改與任務無關的檔案。
 5. 完成前執行與風險相稱的驗證，並清楚回報已驗證與未驗證項目。
-6. 建立、修改或 review 程式時讀取 `skills/enforce-code-writing-standards/SKILL.md`，套用 Java、MyBatis XML、Vue、TypeScript、SCSS、設計模式、測試與文件撰寫規則；使用設計模式前必須指出實際變化點，不得為模式而抽象。
-7. 新增抽象、擴充核保規則、整合外部系統、設計狀態轉換或重構複雜條件時，使用 `skills/design-pattern-guide/SKILL.md` 完成模式選用與 review。
+6. 每次執行任何檔案、設定、資料庫或部署調整前，先以繁體中文向使用者說明預計修改的目標、檔案或範圍、修改內容、原因及預期影響；完成後回報實際修改內容與驗證結果。唯讀檢查不需事前取得修改說明，但仍須說明檢查目的。
+7. 建立、修改或 review 程式時讀取 `skills/enforce-code-writing-standards/SKILL.md`，套用 Java、MyBatis XML、Vue、TypeScript、SCSS、設計模式、測試與文件撰寫規則；使用設計模式前必須指出實際變化點，不得為模式而抽象。
+8. 新增抽象、擴充核保規則、整合外部系統、設計狀態轉換或重構複雜條件時，使用 `skills/design-pattern-guide/SKILL.md` 完成模式選用與 review。
 
 ## 分析與實作邊界
 
@@ -87,6 +88,15 @@
 - skill 內不建立額外 README、安裝指南或變更紀錄，避免多個規範來源。
 - 新增或重新設計 skill 後，同步更新根目錄 `README.md` 的技能清單。
 - 完成前使用 skill-creator 的 `quick_validate.py` 驗證每個 skill。
+- `.agents/skills/` 必須完整對應 `skills/`，且每個入口只能是指向 `../../skills/<skill-name>` 的 symlink；缺漏、錯誤目標或可編輯副本都由 CI 阻擋。
+
+## CI 與供應鏈安全
+
+- `.github/workflows/ci.yml` 是本 repository 唯一 CI 入口；必須執行 Workflow／README／Skill 一致性、Skill 可搬移性、治理腳本測試、三模組建置測試與安全 gate。
+- GitHub Actions `uses:` 必須鎖定 40 碼 commit SHA；Maven plugin 與 npm direct dependency 必須使用明確版本，npm CI 只能使用 `npm ci` 與已提交的 `package-lock.json`。
+- SCA 使用 OWASP Dependency-Check 與 `npm audit`；`failOnError` 必須為 `true`，高風險門檻由 CI 阻擋。`NVD_API_KEY` 有值時由環境變數讀取，未設定時允許 NVD 匿名下載但不得因此關閉或放寬掃描。
+- SAST、secret scanning 與 CycloneDX SBOM 必須在 CI 產生可追溯結果。外部平台的 branch protection、code scanning merge protection 或 secret push protection 未實際查核時，只能列為「未驗證」。
+- 交付時對 Release、Deployment、Security 與 Backward compatibility 分別標示「已驗證／未驗證／跳過」及證據；跳過必須附核准原因與風險承接人。
 
 ## 文件維護
 

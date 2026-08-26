@@ -1,21 +1,19 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import PageNavigator from '../../../shared/components/PageNavigator.vue'
 import QueryListPanels from '../../../shared/components/QueryListPanels.vue'
 import SingleQueryForm from '../../../shared/components/SingleQueryForm.vue'
 import SortableTableHeader from '../../../shared/components/SortableTableHeader.vue'
+import StatusMessage from '../../../shared/components/StatusMessage.vue'
+import { sqlFieldMetadataApi } from '../../../shared/api/sqlFieldMetadataApi'
+import { createEmptyPageResult } from '../../../shared/utils/pagination'
 import { reviewApi } from '../api/reviewApi'
 import ReviewOperationTabs from '../components/ReviewOperationTabs.vue'
 import type { ReviewDetail, ReviewPageResult } from '../types/review'
 
-const reviewPage = ref<ReviewPageResult>({
-  items: [],
-  totalItems: 0,
-  page: 1,
-  pageSize: 10,
-  totalPages: 0,
-})
+const reviewPage = ref<ReviewPageResult>(createEmptyPageResult())
 const selected = ref<ReviewDetail | null>(null)
+const detailPanel = ref<HTMLElement | null>(null)
 const selectedOperation = ref('')
 const queryInput = ref('')
 const appliedQuery = ref('')
@@ -25,6 +23,41 @@ const message = ref<string | null>(null)
 const error = ref<string | null>(null)
 const sortField = ref('reviewId')
 const sortDirection = ref<'asc' | 'desc'>('asc')
+const fieldLabels = ref<Record<string, string>>({})
+
+/** 客戶修改覆核以逐欄前後快照呈現，不讓覆核人員閱讀原始 JSON。 */
+const updateSnapshotRows = computed(() => {
+  if (selected.value?.operationType !== 'CUSTOMER_UPDATE') return []
+  const before = selected.value.payload.before as Record<string, unknown> | undefined
+  const after = selected.value.payload.after as Record<string, unknown> | undefined
+  if (!before || !after) return []
+  return Array.from(new Set([...Object.keys(before), ...Object.keys(after)])).map((key) => ({
+    key,
+    before: before[key],
+    after: after[key],
+  }))
+})
+
+/** 客戶建立只呈現實際有值欄位；新版 before／after 與舊版平面快照共用此呈現契約。 */
+const createSnapshotRows = computed(() => {
+  if (selected.value?.operationType !== 'CUSTOMER_CREATE') return []
+  const after = selected.value.payload.after
+  const snapshot =
+    after && typeof after === 'object' ? (after as Record<string, unknown>) : selected.value.payload
+  return Object.entries(snapshot)
+    .filter(([, value]) => value !== null && value !== undefined && value !== '')
+    .map(([key, value]) => ({ key, value }))
+})
+
+/** 客戶刪除顯示送審時完整快照，欄位中文沿用後端 metadata。 */
+const deleteSnapshotRows = computed(() => {
+  if (selected.value?.operationType !== 'CUSTOMER_DELETE') return []
+  const before = selected.value.payload.before
+  if (!before || typeof before !== 'object') return []
+  return Object.entries(before as Record<string, unknown>)
+    .filter(([, value]) => value !== null && value !== undefined && value !== '')
+    .map(([key, value]) => ({ key, value }))
+})
 
 let refreshSequence = 0
 let refreshController: AbortController | null = null
@@ -102,6 +135,8 @@ async function openDetail(reviewId: string) {
   try {
     selected.value = await reviewApi.findById(reviewId)
     comment.value = ''
+    await nextTick()
+    detailPanel.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   } catch (e) {
     error.value = e instanceof Error ? e.message : '覆核明細載入失敗'
   } finally {
@@ -109,11 +144,56 @@ async function openDetail(reviewId: string) {
   }
 }
 
-/** 將巢狀 payload 轉成唯讀顯示文字，不在前端裁決業務規則。 */
-function displayValue(value: unknown): string {
+/** 使用後端設定對照顯示代碼中文；巢狀快照亦使用相同契約遞迴轉換。 */
+function displayValue(value: unknown, fieldName = ''): string {
   if (value === null || value === undefined || value === '') return '—'
-  if (typeof value === 'object') return JSON.stringify(value, null, 2)
+  if (Array.isArray(value))
+    return JSON.stringify(
+      value.map((item) => localizedValue(item)),
+      null,
+      2,
+    )
+  if (typeof value === 'object') return JSON.stringify(localizedValue(value), null, 2)
+  const description = selected.value?.fieldValueLabels?.[fieldName]?.[String(value)]
+  if (description) return `${String(value)}｜${description}`
   return String(value)
+}
+
+/** 遞迴套用後端設定值對照，避免 before／after JSON 退回顯示技術代碼。 */
+function localizedValue(value: unknown, fieldName = ''): unknown {
+  if (value === null || value === undefined) return value
+  if (Array.isArray(value)) return value.map((item) => localizedValue(item))
+  if (typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, item]) => [
+        key,
+        localizedValue(item, key),
+      ]),
+    )
+  }
+  const description = selected.value?.fieldValueLabels?.[fieldName]?.[String(value)]
+  return description ? `${String(value)}｜${description}` : value
+}
+
+/** 以後端資料字典將 API 欄位名轉成中文；缺漏時保留原名以便追查。 */
+function displayFieldName(key: string): string {
+  if (selected.value?.operationType === 'CUSTOMER_CREATE' && key === 'contactAddress')
+    return '歷史地址快照（舊欄位）'
+  if (selected.value?.operationType === 'CUSTOMER_CREATE' && key === 'postalCode')
+    return '歷史地址郵遞區號（舊欄位）'
+  return selected.value?.fieldLabels?.[key] ?? fieldLabels.value[key] ?? key
+}
+
+/** 載入全系統欄位中文名稱，不在前端建立欄位對照常數。 */
+async function loadFieldMetadata() {
+  try {
+    const metadata = await sqlFieldMetadataApi.findAll()
+    fieldLabels.value = Object.fromEntries(
+      metadata.map((field) => [field.apiFieldName, field.description]),
+    )
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : '欄位中文名稱載入失敗'
+  }
 }
 
 /** 核准案件後重新讀取待辦，正式異動只由後端交易執行。 */
@@ -150,7 +230,9 @@ async function reject() {
   }
 }
 
-onMounted(refresh)
+onMounted(() => {
+  void Promise.all([refresh(), loadFieldMetadata()])
+})
 </script>
 
 <template>
@@ -242,16 +324,53 @@ onMounted(refresh)
       </template>
     </QueryListPanels>
 
-    <article v-if="selected" class="panel section-gap">
+    <article v-if="selected" ref="detailPanel" class="panel section-gap review-detail-panel">
       <div class="panel-title">
-        <h3>{{ selected.operationDescription }}</h3>
+        <div>
+          <p class="eyebrow">覆核內容</p>
+          <h3>{{ selected.operationDescription }}</h3>
+        </div>
         <small>{{ selected.reviewId }}</small>
       </div>
-      <dl class="review-field-grid">
-        <div v-for="(value, key) in selected.payload" :key="key">
-          <dt>{{ key }}</dt>
+      <div v-if="selected.operationType === 'CUSTOMER_UPDATE'" class="data-table-scope">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>欄位</th>
+              <th>異動前</th>
+              <th>異動後</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in updateSnapshotRows" :key="row.key">
+              <th scope="row">{{ displayFieldName(row.key) }}</th>
+              <td>{{ displayValue(row.before, row.key) }}</td>
+              <td>{{ displayValue(row.after, row.key) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <dl v-else-if="selected.operationType === 'CUSTOMER_CREATE'" class="review-field-grid">
+        <div v-for="row in createSnapshotRows" :key="row.key">
+          <dt>{{ displayFieldName(row.key) }}</dt>
           <dd>
-            <pre>{{ displayValue(value) }}</pre>
+            <pre>{{ displayValue(row.value, row.key) }}</pre>
+          </dd>
+        </div>
+      </dl>
+      <dl v-else-if="selected.operationType === 'CUSTOMER_DELETE'" class="review-field-grid">
+        <div v-for="row in deleteSnapshotRows" :key="row.key">
+          <dt>{{ displayFieldName(row.key) }}</dt>
+          <dd>
+            <pre>{{ displayValue(row.value, row.key) }}</pre>
+          </dd>
+        </div>
+      </dl>
+      <dl v-else class="review-field-grid">
+        <div v-for="(value, key) in selected.payload" :key="key">
+          <dt>{{ displayFieldName(String(key)) }}</dt>
+          <dd>
+            <pre>{{ displayValue(value, String(key)) }}</pre>
           </dd>
         </div>
       </dl>
@@ -269,7 +388,7 @@ onMounted(refresh)
         <button class="primary-button" :disabled="loading" @click="approve">核准並套用</button>
       </div>
     </article>
-    <p v-if="message" class="status-message success">{{ message }}</p>
-    <p v-if="error" class="status-message error">{{ error }}</p>
+    <StatusMessage :message="message" type="success" />
+    <StatusMessage :message="error" type="error" />
   </section>
 </template>

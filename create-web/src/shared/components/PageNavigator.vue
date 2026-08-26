@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { PAGE_SIZE_OPTIONS } from '../utils/pagination'
 
 const props = withDefaults(
   defineProps<{
@@ -9,7 +10,7 @@ const props = withDefaults(
     pageSize?: number
     pageSizeOptions?: number[]
   }>(),
-  { prefix: '', pageSize: undefined, pageSizeOptions: () => [10, 20, 50, 100] },
+  { prefix: '', pageSize: undefined, pageSizeOptions: () => [...PAGE_SIZE_OPTIONS] },
 )
 const emit = defineEmits<{
   'update:modelValue': [value: number]

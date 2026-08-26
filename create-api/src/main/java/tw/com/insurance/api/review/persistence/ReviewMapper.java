@@ -17,6 +17,9 @@ public interface ReviewMapper {
 			@Param("pageSize") int pageSize, @Param("sortField") String sortField,
 			@Param("sortDirection") String sortDirection, @Param("query") String query,
 			@Param("operationType") String operationType);
+	List<Map<String, Object>> findCursor(@Param("status") String status, @Param("lastId") String lastId,
+			@Param("limit") int limit, @Param("sortDirection") String sortDirection, @Param("query") String query,
+			@Param("operationType") String operationType);
 	long countByStatus(@Param("status") String status, @Param("query") String query,
 			@Param("operationType") String operationType);
 	Map<String, Object> findById(@Param("reviewId") String reviewId);

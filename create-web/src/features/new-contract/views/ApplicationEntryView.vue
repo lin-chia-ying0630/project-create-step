@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import PageNavigator from '../../../shared/components/PageNavigator.vue'
 import SectionTabNavigator from '../../../shared/components/SectionTabNavigator.vue'
 import CodeDefinitionSelect from '../../../shared/components/CodeDefinitionSelect.vue'
+import StatusMessage from '../../../shared/components/StatusMessage.vue'
 import { codeDefinitionApi } from '../../../shared/api/codeDefinitionApi'
 import type { CodeDefinitionOption } from '../../../shared/types/codeDefinition'
 import { applicationEntryApi } from '../api/applicationEntryApi'
@@ -164,16 +165,23 @@ const totalSum = computed(() =>
 async function loadCodeDefinitionOptions() {
   codeLoading.value = true
   try {
-    const [currencies, sourcesOfFunds, insurancePurposes, attachmentTypes, customerRisks, productRisks, products] =
-      await Promise.all([
+    const [
+      currencies,
+      sourcesOfFunds,
+      insurancePurposes,
+      attachmentTypes,
+      customerRisks,
+      productRisks,
+      products,
+    ] = await Promise.all([
       codeDefinitionApi.findActiveOptions('new-contract', 'currency_code'),
       codeDefinitionApi.findActiveOptions('customer-kyc', 'source_of_funds_code'),
       codeDefinitionApi.findActiveOptions('customer-kyc', 'insurance_purpose_code'),
       codeDefinitionApi.findActiveOptions('new-contract', 'attachment_type_code'),
       codeDefinitionApi.findActiveOptions('new-contract', 'customer_risk_level_code'),
       codeDefinitionApi.findActiveOptions('new-contract', 'product_risk_level_code'),
-        productDefinitionApi.findActiveProducts(),
-      ])
+      productDefinitionApi.findActiveProducts(),
+    ])
     currencyOptions.value = currencies
     sourceOfFundsOptions.value = sourcesOfFunds
     insurancePurposeOptions.value = insurancePurposes
@@ -322,9 +330,7 @@ onMounted(loadCodeDefinitionOptions)
       <div>
         <p class="eyebrow">LIFE INSURANCE APPLICATION</p>
         <h2>保單登打新增</h2>
-        <p>
-          登打人身保險要保書、首期保費授權、同意書、投資風險資料及附件；完整確認後送交覆核。
-        </p>
+        <p>登打人身保險要保書、首期保費授權、同意書、投資風險資料及附件；完整確認後送交覆核。</p>
       </div>
       <span class="status-chip">新增草稿｜10 頁</span>
     </header>
@@ -744,10 +750,7 @@ onMounted(loadCodeDefinitionOptions)
               placeholder="DMS／物件儲存識別碼"
           /></label>
           <label
-            >授權書頁數<input
-              v-model.number="form.attachments[1].pageCount"
-              type="number"
-              min="1"
+            >授權書頁數<input v-model.number="form.attachments[1].pageCount" type="number" min="1"
           /></label>
           <label
             >檔案雜湊<input
@@ -820,8 +823,7 @@ onMounted(loadCodeDefinitionOptions)
               :options="customerRiskOptions"
               placeholder="請選擇客戶風險等級"
               required
-            /></label
-          >
+          /></label>
           <label
             >商品風險等級＊<CodeDefinitionSelect
               v-model="form.investmentRisk.productRiskLevel"
@@ -830,8 +832,7 @@ onMounted(loadCodeDefinitionOptions)
               placeholder="由商品定義帶入"
               required
               disabled
-            /></label
-          >
+          /></label>
           <label
             >適合度結果＊<select v-model="form.investmentRisk.suitable">
               <option :value="true">適合</option>
@@ -932,7 +933,7 @@ onMounted(loadCodeDefinitionOptions)
       </article>
       <PageNavigator v-model="activePage" :total="applicationPages.length" prefix="第" />
     </form>
-    <p v-if="message" class="status-message success">{{ message }}</p>
-    <p v-if="error" class="status-message error">{{ error }}</p>
+    <StatusMessage :message="message" type="success" />
+    <StatusMessage :message="error" type="error" />
   </section>
 </template>

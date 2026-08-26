@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="tw.com.insurance.api.authorization.persistence.AuthorizationMapper">
+  <select id="findUser" resultType="tw.com.insurance.api.authorization.persistence.AuthorizationRows$UserRow">
+    SELECT user_id,user_name,active_flag
+    FROM new_contract.app_user
+    WHERE user_id=#{userId}
+  </select>
+  <select id="findRoleCodes" resultType="string">
+    SELECT ur.role_code
+    FROM new_contract.app_user_role ur
+    JOIN new_contract.app_role r ON r.role_code=ur.role_code AND r.active_flag='Y'
+    WHERE ur.user_id=#{userId}
+    ORDER BY ur.role_code
+  </select>
+  <select id="findScreensByUser" resultType="tw.com.insurance.api.authorization.persistence.AuthorizationRows$ScreenRow">
+    SELECT DISTINCT s.screen_code,s.screen_name_zh_tw,s.route_name
+    FROM new_contract.app_user_role ur
+    JOIN new_contract.app_role_screen rs ON rs.role_code=ur.role_code
+    JOIN new_contract.screen_permission s ON s.screen_code=rs.screen_code AND s.active_flag='Y'
+    WHERE ur.user_id=#{userId}
+    ORDER BY s.screen_code
+  </select>
+  <select id="findScreenCodesByRole" resultType="string">
+    SELECT screen_code FROM new_contract.app_role_screen WHERE role_code=#{roleCode} ORDER BY screen_code
+  </select>
+  <select id="findUsers" resultType="tw.com.insurance.api.authorization.persistence.AuthorizationRows$UserRow">
+    SELECT user_id,user_name,active_flag FROM new_contract.app_user ORDER BY user_id
+  </select>
+  <select id="findRoles" resultType="tw.com.insurance.api.authorization.persistence.AuthorizationRows$RoleRow">
+    SELECT role_code,active_flag FROM new_contract.app_role ORDER BY role_code
+  </select>
+  <select id="findScreens" resultType="tw.com.insurance.api.authorization.persistence.AuthorizationRows$ScreenRow">
+    SELECT screen_code,screen_name_zh_tw,route_name
+    FROM new_contract.screen_permission
+    WHERE active_flag='Y'
+    ORDER BY screen_code
+  </select>
+  <select id="findReviewersExcluding" resultType="tw.com.insurance.api.authorization.persistence.AuthorizationRows$ReviewerRow">
+    SELECT u.user_id,u.user_name
+    FROM new_contract.app_user u
+    JOIN new_contract.app_user_role ur ON ur.user_id=u.user_id AND ur.role_code=#{roleCode}
+    WHERE u.active_flag='Y' AND u.user_id&lt;&gt;#{excludedUserId}
+    <if test="query != null and query != ''">
+      AND (u.user_id LIKE CONCAT('%',#{query},'%') OR u.user_name LIKE CONCAT('%',#{query},'%'))
+    </if>
+    ORDER BY u.user_name,u.user_id
+  </select>
+  <select id="countUserRole" resultType="int">
+    SELECT COUNT(*) FROM new_contract.app_user_role WHERE user_id=#{userId} AND role_code=#{roleCode}
+  </select>
+  <select id="countRole" resultType="int">SELECT COUNT(*) FROM new_contract.app_role WHERE role_code=#{roleCode} AND active_flag='Y'</select>
+  <select id="countScreen" resultType="int">SELECT COUNT(*) FROM new_contract.screen_permission WHERE screen_code=#{screenCode} AND active_flag='Y'</select>
+  <insert id="insertUser">INSERT INTO new_contract.app_user(user_id,user_name) VALUES(#{userId},#{userName})</insert>
+  <update id="updateUserName">
+    UPDATE new_contract.app_user SET user_name=#{userName},updated_at=CURRENT_TIMESTAMP(6) WHERE user_id=#{userId}
+  </update>
+  <delete id="deleteUserRoles">DELETE FROM new_contract.app_user_role WHERE user_id=#{userId}</delete>
+  <delete id="deleteUserRole">
+    DELETE FROM new_contract.app_user_role WHERE user_id=#{userId} AND role_code=#{roleCode}
+  </delete>
+  <insert id="insertUserRole">INSERT INTO new_contract.app_user_role(user_id,role_code) VALUES(#{userId},#{roleCode})</insert>
+  <delete id="deleteRoleScreens">DELETE FROM new_contract.app_role_screen WHERE role_code=#{roleCode}</delete>
+  <insert id="insertRoleScreen">INSERT INTO new_contract.app_role_screen(role_code,screen_code) VALUES(#{roleCode},#{screenCode})</insert>
+  <insert id="insertAuditEvent">
+    INSERT INTO new_contract.authorization_audit_event(
+      audit_event_id,operator_id,target_type,target_key,action_type,before_value,after_value
+    ) VALUES(UUID(),#{operatorId},#{targetType},#{targetKey},#{actionType},#{beforeValue},#{afterValue})
+  </insert>
+</mapper>

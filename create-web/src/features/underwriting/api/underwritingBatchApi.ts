@@ -1,4 +1,4 @@
-import { get, request } from '../../../shared/api/apiClient'
+import { get, jsonRequest } from '../../../shared/api/apiClient'
 import type {
   UnderwritingBatchExecutionSummary,
   UnderwritingBatchRequest,
@@ -10,10 +10,8 @@ export const underwritingBatchApi = {
     command: UnderwritingBatchRequest,
     idempotencyKey: string,
   ): Promise<ReviewSubmissionResult> {
-    return request('/api/v1/new-contract/underwriting-batch/requests', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
-      body: JSON.stringify(command),
+    return jsonRequest('/api/v1/new-contract/underwriting-batch/requests', 'POST', command, {
+      'Idempotency-Key': idempotencyKey,
     })
   },
   latestExecutions(): Promise<UnderwritingBatchExecutionSummary[]> {

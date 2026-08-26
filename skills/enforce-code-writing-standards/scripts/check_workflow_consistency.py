@@ -18,6 +18,16 @@ OPENAI_FIELD_PATTERN = re.compile(
     r'^\s{2}(display_name|short_description|default_prompt):\s*"([^"]*)"\s*$',
     re.MULTILINE,
 )
+PINNED_ACTION_PATTERN = re.compile(r"^\s*-?\s*uses:\s*[^@\s]+@([0-9a-f]{40})(?:\s+#.*)?$", re.MULTILINE)
+ACTION_REFERENCE_PATTERN = re.compile(r"^\s*-?\s*uses:\s*[^@\s]+@([^\s#]+)", re.MULTILINE)
+
+REQUIRED_CI_COMMANDS = (
+    "python3 skills/enforce-code-writing-standards/scripts/check_workflow_consistency.py .",
+    "python3 skills/enforce-code-writing-standards/scripts/check_skill_portability.py .",
+    "python3 -m unittest discover -s skills/enforce-code-writing-standards/scripts -p 'test_*.py'",
+    "python3 scripts/check_supply_chain.py .",
+    "python3 -m unittest discover -s scripts -p 'test_*.py'",
+)
 
 REQUIRED_PROHIBITION_HEADINGS = (
     "禁止假裝讀過規範",
@@ -140,6 +150,90 @@ def validate_skill_disclosure(skill_dir: Path, skill_content: str, errors: list[
             add_error(errors, f"SKILL.md 未直接連結 reference：{skill_dir / 'SKILL.md'} -> {expected_link}")
 
 
+def validate_skill_entrypoints(
+    repository_root: Path,
+    skill_dirs: list[Path],
+    errors: list[str],
+) -> None:
+    """確認 `.agents/skills` 只包含指向唯一維護來源的 symlink。"""
+    entrypoint_root = repository_root / ".agents" / "skills"
+    if not entrypoint_root.is_dir():
+        add_error(errors, f"缺少 Codex Skill 入口目錄：{entrypoint_root}")
+        return
+
+    expected_names = {skill_dir.name for skill_dir in skill_dirs}
+    actual_names = {path.name for path in entrypoint_root.iterdir()}
+    for missing_name in sorted(expected_names - actual_names):
+        add_error(errors, f".agents/skills 缺少 Skill symlink：{missing_name}")
+    for extra_name in sorted(actual_names - expected_names):
+        add_error(errors, f".agents/skills 含無來源入口：{extra_name}")
+
+    for skill_name in sorted(expected_names & actual_names):
+        entrypoint = entrypoint_root / skill_name
+        expected_target = (repository_root / "skills" / skill_name).resolve()
+        if not entrypoint.is_symlink():
+            add_error(errors, f".agents/skills 只能使用 symlink，不得維護副本：{entrypoint}")
+            continue
+        if entrypoint.resolve() != expected_target:
+            add_error(errors, f".agents/skills symlink 目標錯誤：{entrypoint} -> {entrypoint.resolve()}")
+
+
+def validate_ci_contract(repository_root: Path, workflow_text: str, errors: list[str]) -> None:
+    """確認 CI 會阻擋治理漂移，且第三方 Action 使用不可變 commit SHA。"""
+    ci_file = repository_root / ".github" / "workflows" / "ci.yml"
+    ci_text = read_text(ci_file, errors)
+    if not ci_text:
+        return
+    for command in REQUIRED_CI_COMMANDS:
+        if command not in ci_text:
+            add_error(errors, f"CI 未執行必要治理檢查：{command}")
+
+    action_references = ACTION_REFERENCE_PATTERN.findall(ci_text)
+    pinned_references = PINNED_ACTION_PATTERN.findall(ci_text)
+    if len(action_references) != len(pinned_references):
+        for reference in action_references:
+            if not re.fullmatch(r"[0-9a-f]{40}", reference):
+                add_error(errors, f"GitHub Action 未鎖定 40 碼 commit SHA：{reference}")
+
+    stale_claims = (
+        "目前 repository 沒有 `.github/workflows/` 目錄",
+        "若日後新增 GitHub Actions",
+    )
+    for stale_claim in stale_claims:
+        if stale_claim in workflow_text:
+            add_error(errors, f"WORKFLOWS.md 含已失效 CI 敘述：{stale_claim}")
+
+
+def validate_real_modules(repository_root: Path, readme_text: str, ci_text: str, errors: list[str]) -> None:
+    """從 root POM 與 package.json 找出真實模組，核對目錄、鎖檔、README 與 CI 命令。"""
+    root_pom = repository_root / "pom.xml"
+    pom_text = read_text(root_pom, errors)
+    maven_modules = re.findall(r"<module>([^<]+)</module>", pom_text)
+    for module_name in maven_modules:
+        module_dir = repository_root / module_name
+        for required_path in (module_dir / "pom.xml", module_dir / "mvnw"):
+            if not required_path.is_file():
+                add_error(errors, f"Maven 模組缺少必要檔案：{required_path}")
+        if f"`{module_name}`" not in readme_text:
+            add_error(errors, f"README.md 未列出實際 Maven 模組：{module_name}")
+        if f"cd {module_name} && ./mvnw" not in ci_text:
+            add_error(errors, f"CI 未包含 Maven 模組驗證命令：{module_name}")
+
+    frontend_modules = sorted(
+        path.parent
+        for path in repository_root.glob("*/package.json")
+        if path.parent != repository_root
+    )
+    for module_dir in frontend_modules:
+        module_name = module_dir.name
+        if not (module_dir / "package-lock.json").is_file():
+            add_error(errors, f"Node 模組缺少 package-lock.json：{module_dir}")
+        if f"`{module_name}`" not in readme_text:
+            add_error(errors, f"README.md 未列出實際 Node 模組：{module_name}")
+        if f"cd {module_name} && npm ci" not in ci_text:
+            add_error(errors, f"CI 未包含 Node 模組鎖檔安裝命令：{module_name}")
+
+
 def validate_local_links(document: Path, repository_root: Path, errors: list[str]) -> None:
     """確認 Workflow、README 與 Skill 內的本機 Markdown 連結都能解析。"""
     content = read_text(document, errors)
@@ -211,6 +305,7 @@ def validate_repository(repository_root: Path) -> list[str]:
     )
     if not skill_dirs:
         add_error(errors, f"找不到任何專案 Skill：{skills_root}")
+    validate_skill_entrypoints(repository_root, skill_dirs, errors)
 
     skill_names: set[str] = set()
     skill_documents: list[Path] = []
@@ -244,6 +339,9 @@ def validate_repository(repository_root: Path) -> list[str]:
 
     for document in [workflow_file, readme_file, *skill_documents]:
         validate_local_links(document, repository_root, errors)
+    ci_text = read_text(repository_root / ".github" / "workflows" / "ci.yml", errors)
+    validate_ci_contract(repository_root, workflow_text, errors)
+    validate_real_modules(repository_root, readme_text, ci_text, errors)
     return sorted(errors)
 
 

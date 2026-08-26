@@ -9,3 +9,7 @@
 !.env.example
 output/
 tmp/
+.venv-governance/
+create-web/test-results/
+create-web/playwright-report/
+create-web/bom.json

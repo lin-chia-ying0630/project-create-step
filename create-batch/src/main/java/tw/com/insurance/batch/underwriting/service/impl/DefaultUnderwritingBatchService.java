@@ -14,17 +14,20 @@ import tw.com.insurance.batch.underwriting.domain.UnderwritingStage;
 import tw.com.insurance.batch.underwriting.domain.ValidationIssue;
 import tw.com.insurance.batch.underwriting.persistence.UnderwritingBatchMapper;
 import tw.com.insurance.batch.underwriting.service.UnderwritingBatchService;
-import tw.com.insurance.batch.underwriting.validation.BasicPolicyValidator;
+import tw.com.insurance.batch.underwriting.validation.UnderwritingValidationContext;
+import tw.com.insurance.batch.underwriting.validation.UnderwritingValidationPipeline;
 
 @Service
 public class DefaultUnderwritingBatchService implements UnderwritingBatchService {
 	private static final Logger LOG = LoggerFactory.getLogger(DefaultUnderwritingBatchService.class);
 	private final UnderwritingBatchMapper mapper;
-	private final BasicPolicyValidator validator = new BasicPolicyValidator();
+	private final UnderwritingValidationPipeline validationPipeline;
 
 	/** 以持久層 gateway 組成無共享可變狀態的批次服務。 */
-	public DefaultUnderwritingBatchService(UnderwritingBatchMapper mapper) {
+	public DefaultUnderwritingBatchService(UnderwritingBatchMapper mapper,
+			UnderwritingValidationPipeline validationPipeline) {
 		this.mapper = mapper;
+		this.validationPipeline = validationPipeline;
 	}
 
 	/**
@@ -59,13 +62,8 @@ public class DefaultUnderwritingBatchService implements UnderwritingBatchService
 	/** 執行單一保單核保檢核；通過為承保，未通過則轉照會。 */
 	private boolean processCandidate(Map<String, Object> row, String executionId) {
 		ApplicationCandidate candidate = toCandidate(row);
-		List<ValidationIssue> issues = validator.validate(candidate);
-		if (!"PW".equals(text(row, "application_status")))
-			issues = append(issues, new ValidationIssue("APPLICATION_NOT_READY_FOR_ISSUANCE", "要保案件不是待發單狀態"));
-		if (!"MATCHED".equals(text(row, "initial_premium_match_status")))
-			issues = append(issues, new ValidationIssue("INITIAL_PREMIUM_NOT_MATCHED", "首期保險費尚未完成銷帳"));
-		if (text(row, "policy_no") == null)
-			issues = append(issues, new ValidationIssue("POLICY_NUMBER_MISSING", "案件未取得固定保單號碼"));
+		List<ValidationIssue> issues = validationPipeline.validate(new UnderwritingValidationContext(candidate,
+				text(row, "application_status"), text(row, "initial_premium_match_status"), text(row, "policy_no")));
 
 		boolean approved = issues.isEmpty();
 		String caseNo = text(row, "underwriting_case_no");
@@ -96,13 +94,6 @@ public class DefaultUnderwritingBatchService implements UnderwritingBatchService
 				text(row, "insured_customer_id"), text(row, "product_code"), text(row, "product_version"),
 				text(row, "currency_code"), decimal(row, "sum_assured_amount"), decimal(row, "premium_amount"),
 				localDate(row.get("application_date")), localDate(row.get("requested_effective_date")));
-	}
-
-	/** 保留既有不可變錯誤清單並追加一筆排程資格問題。 */
-	private List<ValidationIssue> append(List<ValidationIssue> issues, ValidationIssue issue) {
-		var result = new java.util.ArrayList<>(issues);
-		result.add(issue);
-		return List.copyOf(result);
 	}
 
 	/** 讀取查詢列文字欄位。 */

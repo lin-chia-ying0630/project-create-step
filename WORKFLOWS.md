@@ -4,7 +4,15 @@
 
 本文件是專案 AI 工作流程的統一入口。收到任務後先選擇一個主要 Workflow，再依任務需要載入專項 Skill；不得一次套用所有流程，也不得因流程範例建立 repository 中不存在的模組。
 
-本專案目前的 Workflow 是 `skills/<skill-name>/SKILL.md` 定義的 AI 工作流程。它們與 `.github/workflows/*.yml` 的 GitHub Actions CI／CD 流程不同；目前 repository 沒有 `.github/workflows/` 目錄。
+本專案的 AI Workflow 由 `skills/<skill-name>/SKILL.md` 定義，唯一總入口是本文件；專項 Skill 只補足必要能力。GitHub Actions 則由 `.github/workflows/ci.yml` 執行治理、模組建置、測試、安全掃描與 SBOM 驗證，兩者責任不同。
+
+## GitHub Actions 對照
+
+| Workflow | 觸發條件 | 阻擋內容 |
+|---|---|---|
+| `.github/workflows/ci.yml` | push 至 `main`／`master`、pull request | 文件與 Skill 一致性、可搬移性、治理腳本測試、SQL metadata、API、Batch、Web、SCA、SAST、secret scan 與 SBOM |
+
+所有 `uses:` 必須鎖定不可變的 40 碼 commit SHA。掃描器失敗、治理測試未被發現或必要驗證被跳過，都視為 CI 失敗；不能以產生報告取代 blocking gate。
 
 ## 快速選擇
 
@@ -207,7 +215,7 @@ Route（選定唯一主要流程）
     → 查核 CI 與 merge 狀態
 ```
 
-沒有使用者明確要求時，不 commit、push、建立 PR、merge 或部署。若日後新增 GitHub Actions，CI／CD YAML 應放在 `.github/workflows/`，並在本文件增加名稱、觸發條件及負責驗證的對照表。
+沒有使用者明確要求時，不 commit、push、建立 PR、merge 或部署。發布前必須確認 `.github/workflows/ci.yml` 所有必要 job 已成功，並另行查核 branch protection／code scanning merge protection 是否由 repository 管理者啟用。
 
 ## 部署診斷 Workflow
 
@@ -261,8 +269,25 @@ legacy-code-explainer
 - [ ] 未經授權沒有進行 commit、push、PR、merge 或部署。
 - [ ] 已逐項檢查「禁止項目」，沒有只聲稱讀過規範卻未落實。
 
+## 交付證據格式
+
+每次 release、deployment 或安全性異動都以同一張表回報，不得把未執行或外部平台設定寫成已通過：
+
+| 面向 | 狀態 | 必要證據 |
+|---|---|---|
+| Release | 已驗證／未驗證／跳過 | branch、commit、push、PR、CI 與 merge 狀態分開列示 |
+| Deployment | 已驗證／未驗證／跳過 | image／commit、migration、health、API 與瀏覽器行為 |
+| Security | 已驗證／未驗證／跳過 | SCA、SAST、secret scan、SBOM、NVD 資料來源與 gate 結果 |
+| Backward compatibility | 已驗證／未驗證／跳過 | 舊 API、schema、migration、資料與前端相容案例 |
+
+「跳過」必須附核准原因與風險承接人；沒有環境、權限或證據時一律標示「未驗證」。
+
 修改本文件、README 或任何 Skill 後執行：
 
 ```bash
 python3 skills/enforce-code-writing-standards/scripts/check_workflow_consistency.py .
+python3 skills/enforce-code-writing-standards/scripts/check_skill_portability.py .
+python3 -m unittest discover -s skills/enforce-code-writing-standards/scripts -p 'test_*.py'
+python3 scripts/check_supply_chain.py .
+python3 -m unittest discover -s scripts -p 'test_*.py'
 ```

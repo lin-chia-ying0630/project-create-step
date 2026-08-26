@@ -60,9 +60,10 @@ public final class NewContractDtos {
 			String productCode, LocalDate applicationDate, LocalDate requestedEffectiveDate, String currencyCode,
 			@JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal sumAssuredAmount,
 			@JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal premiumAmount, String newContractStageCode,
-			String newContractStageNameEn, String newContractStageDescriptionZhTw, String currentDecisionCode, String currentContractStatusCode,
-			String currentContractStatusDescription, String createdBy, LocalDateTime createdAt, String updatedBy,
-			LocalDateTime updatedAt, String reviewerId, LocalDateTime reviewedAt, long recordVersion) {
+			String newContractStageNameEn, String newContractStageDescriptionZhTw, String currentDecisionCode,
+			String currentContractStatusCode, String currentContractStatusDescription, String createdBy,
+			LocalDateTime createdAt, String updatedBy, LocalDateTime updatedAt, String reviewerId,
+			LocalDateTime reviewedAt, long recordVersion) {
 		@Deprecated
 		@JsonProperty("currentStageCode")
 		public String currentStageCode() {
@@ -76,9 +77,10 @@ public final class NewContractDtos {
 	}
 	/** 新契約受理檔中已完成照會、等待人工核保審查的清單資料。 */
 	public record UnderwritingReviewSummary(String applicationNo, String policyNo, String underwritingCaseNo,
-			String productCode, LocalDate applicationDate, LocalDate requestedEffectiveDate, String newContractStageCode,
-			String newContractStageNameEn, String newContractStageDescriptionZhTw, String createdBy, LocalDateTime createdAt, String updatedBy,
-			LocalDateTime updatedAt, String reviewerId, LocalDateTime reviewedAt) {
+			String productCode, LocalDate applicationDate, LocalDate requestedEffectiveDate,
+			String newContractStageCode, String newContractStageNameEn, String newContractStageDescriptionZhTw,
+			String createdBy, LocalDateTime createdAt, String updatedBy, LocalDateTime updatedAt, String reviewerId,
+			LocalDateTime reviewedAt) {
 		@Deprecated
 		@JsonProperty("currentStageCode")
 		public String currentStageCode() {
@@ -95,9 +97,9 @@ public final class NewContractDtos {
 			int totalPages) {
 	}
 	/** 核保審查畫面使用的固定結果選項，由後端 enum 提供唯一代碼與狀態映射。 */
-	public record UnderwritingOutcomeOption(String decisionCode, String decisionDescription, String newContractStageCode,
-			String newContractStageNameEn, String newContractStageDescriptionZhTw, String contractStatusCode,
-			String contractStatusDescription, boolean insurable) {
+	public record UnderwritingOutcomeOption(String decisionCode, String decisionDescription,
+			String newContractStageCode, String newContractStageNameEn, String newContractStageDescriptionZhTw,
+			String contractStatusCode, String contractStatusDescription, boolean insurable) {
 		@Deprecated
 		@JsonProperty("stageCode")
 		public String stageCode() {
@@ -203,9 +205,8 @@ public final class NewContractDtos {
 			@NotNull @Size(min = 1, max = 30) List<@Valid ApplicationAttachmentInput> attachments) {
 	}
 	public record CreateApplicationResult(String applicationId, String applicationNo, String newContractStageCode,
-			String newContractStageNameEn, String newContractStageDescriptionZhTw,
-			String premiumDueId, @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal calculatedPremiumAmount,
-			String currencyCode) {
+			String newContractStageNameEn, String newContractStageDescriptionZhTw, String premiumDueId,
+			@JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal calculatedPremiumAmount, String currencyCode) {
 		@Deprecated
 		@JsonProperty("applicationStatus")
 		public String applicationStatus() {
@@ -243,10 +244,10 @@ public final class NewContractDtos {
 	}
 	public record ApplicationQueryResult(String applicationNo, String policyNo, String policyNumberStatus,
 			String newContractStageCode, String newContractStageNameEn, String newContractStageDescriptionZhTw,
-			LocalDate applicationDate, String contractStatus,
-			String contractStatusDescription, LocalDate requestedEffectiveDate, String channelCode, String branchCode,
-			String insuranceAgentCode, String productCode, String productVersion, String paymentModeCode,
-			String currencyCode, @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal sumAssuredAmount,
+			LocalDate applicationDate, String contractStatus, String contractStatusDescription,
+			LocalDate requestedEffectiveDate, String channelCode, String branchCode, String insuranceAgentCode,
+			String productCode, String productVersion, String paymentModeCode, String currencyCode,
+			@JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal sumAssuredAmount,
 			@JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal premiumAmount, String applicantCustomerId,
 			String applicantName, String insuredCustomerId, String insuredName, List<CoverageDetail> coverages,
 			List<BeneficiaryDetail> beneficiaries, List<HealthDisclosureDetail> healthDisclosures,
@@ -276,9 +277,8 @@ public final class NewContractDtos {
 	}
 	public record ApplicationQuerySummary(String applicationNo, String policyNo, String productCode,
 			String newContractStageCode, String newContractStageNameEn, String newContractStageDescriptionZhTw,
-			LocalDate applicationDate,
-			LocalDate requestedEffectiveDate, String createdBy, LocalDateTime createdAt, String updatedBy,
-			LocalDateTime updatedAt, String reviewerId, LocalDateTime reviewedAt) {
+			LocalDate applicationDate, LocalDate requestedEffectiveDate, String createdBy, LocalDateTime createdAt,
+			String updatedBy, LocalDateTime updatedAt, String reviewerId, LocalDateTime reviewedAt) {
 		@Deprecated
 		@JsonProperty("applicationStatus")
 		public String applicationStatus() {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import SectionTabNavigator from '../../../shared/components/SectionTabNavigator.vue'
+import StatusMessage from '../../../shared/components/StatusMessage.vue'
 import { reviewApi } from '../api/reviewApi'
 import type { ReviewOperationOption } from '../types/review'
 
@@ -53,5 +54,5 @@ onMounted(loadOptions)
     @update:model-value="selectOperation"
   />
   <p v-else-if="loading" class="status-message">覆核功能載入中…</p>
-  <p v-else-if="error" class="status-message error" role="alert">{{ error }}</p>
+  <StatusMessage v-else-if="error" :message="error" type="error" />
 </template>

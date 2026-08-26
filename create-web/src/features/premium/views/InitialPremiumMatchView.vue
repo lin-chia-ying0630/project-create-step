@@ -5,6 +5,7 @@ import type { CodeDefinitionOption } from '../../../shared/types/codeDefinition'
 import { premiumPaymentApi } from '../api/premiumPaymentApi'
 import type { PremiumDuePreview } from '../types/premiumPayment'
 import SingleQueryForm from '../../../shared/components/SingleQueryForm.vue'
+import StatusMessage from '../../../shared/components/StatusMessage.vue'
 const localNow = () => {
   const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
   return d.toISOString().slice(0, 16)
@@ -234,8 +235,8 @@ async function createRemittanceSlip() {
         </button>
       </div>
     </article>
-    <p v-if="message" class="status-message success">{{ message }}</p>
-    <p v-if="error" class="status-message error">{{ error }}</p>
+    <StatusMessage :message="message" type="success" />
+    <StatusMessage :message="error" type="error" />
   </section>
 </template>
 <style scoped>

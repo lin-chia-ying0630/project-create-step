@@ -4,6 +4,8 @@ import PageNavigator from '../../../shared/components/PageNavigator.vue'
 import QueryListPanels from '../../../shared/components/QueryListPanels.vue'
 import SingleQueryForm from '../../../shared/components/SingleQueryForm.vue'
 import SortableTableHeader from '../../../shared/components/SortableTableHeader.vue'
+import StatusMessage from '../../../shared/components/StatusMessage.vue'
+import { createEmptyPageResult } from '../../../shared/utils/pagination'
 import { underwritingInquiryApi } from '../api/underwritingInquiryApi'
 import type { InquiryDetail, InquiryPage } from '../types/underwritingInquiry'
 const query = ref(''),
@@ -11,13 +13,7 @@ const query = ref(''),
   loading = ref(false),
   pdfLoading = ref(false),
   error = ref<string | null>(null)
-const inquiryPage = ref<InquiryPage>({
-  items: [],
-  totalItems: 0,
-  page: 1,
-  pageSize: 10,
-  totalPages: 0,
-})
+const inquiryPage = ref<InquiryPage>(createEmptyPageResult())
 const sortField = ref('inquiryNo')
 const sortDirection = ref<'asc' | 'desc'>('asc')
 const formatTime = (v: string | null) =>
@@ -321,7 +317,7 @@ onMounted(() => loadInquiries(1))
       <strong>尚未查詢照會單</strong>
       <p>測試可輸入 `DEMO-INQ-001` 或 `DEMO-NC-INQ-001`。</p>
     </div>
-    <p v-if="error" class="status-message error">{{ error }}</p>
+    <StatusMessage :message="error" type="error" />
   </section>
 </template>
 <style scoped>

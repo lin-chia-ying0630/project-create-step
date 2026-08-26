@@ -71,6 +71,7 @@ import tw.com.insurance.api.newcontract.codedefinition.service.CodeDefinitionSer
 import tw.com.insurance.api.newcontract.persistence.NewContractMapper;
 import tw.com.insurance.api.newcontract.productdefinition.dto.ProductDefinitionDto;
 import tw.com.insurance.api.newcontract.productdefinition.service.ProductDefinitionService;
+import tw.com.insurance.api.newcontract.service.InitialPremiumService;
 import tw.com.insurance.api.newcontract.service.NewContractService;
 
 @Service
@@ -78,13 +79,16 @@ public class NewContractServiceImpl implements NewContractService {
 	private final NewContractMapper mapper;
 	private final CodeDefinitionService codeDefinitionService;
 	private final ProductDefinitionService productDefinitionService;
+	private final InitialPremiumService initialPremiumService;
 	private final byte[] piiKey;
 
 	public NewContractServiceImpl(NewContractMapper mapper, CodeDefinitionService codeDefinitionService,
-			ProductDefinitionService productDefinitionService, @Value("${app.pii-encryption-key}") String keyText) {
+			ProductDefinitionService productDefinitionService, InitialPremiumService initialPremiumService,
+			@Value("${app.pii-encryption-key}") String keyText) {
 		this.mapper = mapper;
 		this.codeDefinitionService = codeDefinitionService;
 		this.productDefinitionService = productDefinitionService;
+		this.initialPremiumService = initialPremiumService;
 		if (keyText == null || keyText.length() < 24)
 			throw new IllegalStateException("PII_ENCRYPTION_KEY 長度至少需要 24 字元");
 		this.piiKey = sha256(keyText);
@@ -272,9 +276,9 @@ public class NewContractServiceImpl implements NewContractService {
 		}
 		reservePolicyNumber(request.applicationNo());
 		var acceptedStage = NewContractApplicationStatus.APPLICATION_ACCEPTED;
-		return new CreateApplicationResult(applicationId, request.applicationNo(),
-				acceptedStage.newContractStageCode(), acceptedStage.newContractStageNameEn(),
-				acceptedStage.newContractStageDescriptionZhTw(), dueId, premium, request.currencyCode());
+		return new CreateApplicationResult(applicationId, request.applicationNo(), acceptedStage.newContractStageCode(),
+				acceptedStage.newContractStageNameEn(), acceptedStage.newContractStageDescriptionZhTw(), dueId, premium,
+				request.currencyCode());
 	}
 
 	/** 驗證登打金額落在商品定義的承保範圍，避免前端提示被繞過。 */
@@ -369,10 +373,10 @@ public class NewContractServiceImpl implements NewContractService {
 					NewContractApplicationStatus status = NewContractApplicationStatus
 							.fromCode(text(row, "application_status"));
 					return new ApplicationQuerySummary(text(row, "application_no"), text(row, "policy_no"),
-							text(row, "product_code"), status.newContractStageCode(),
-							status.newContractStageNameEn(), status.newContractStageDescriptionZhTw(),
-							localDate(row.get("application_date")), localDate(row.get("requested_effective_date")),
-							text(row, "created_by"), localDateTime(row.get("created_at")), text(row, "updated_by"),
+							text(row, "product_code"), status.newContractStageCode(), status.newContractStageNameEn(),
+							status.newContractStageDescriptionZhTw(), localDate(row.get("application_date")),
+							localDate(row.get("requested_effective_date")), text(row, "created_by"),
+							localDateTime(row.get("created_at")), text(row, "updated_by"),
 							localDateTime(row.get("updated_at")), text(row, "reviewer_id"),
 							localDateTime(row.get("reviewed_at")));
 				}).toList();
@@ -515,73 +519,12 @@ public class NewContractServiceImpl implements NewContractService {
 	}
 
 	public PremiumDuePreview getPremiumDue(String applicationNo) {
-		Map<String, Object> row = mapper.findPremiumDue(applicationNo);
-		if (row == null)
-			throw new BusinessException(NewContractErrorCode.PREMIUM_DUE_NOT_FOUND);
-		return new PremiumDuePreview(text(row, "application_no"), text(row, "premium_due_id"),
-				text(row, "currency_code"), decimal(row, "calculated_premium_amount"),
-				text(row, "calculation_rule_version"), text(row, "due_status"),
-				dueStatusDescription(text(row, "due_status")));
+		return initialPremiumService.getPremiumDue(applicationNo);
 	}
 
-	/** 覆核核准後建立送金單與銷帳結果；多表寫入在同一交易內同成同敗。 */
-	@Transactional
+	/** 維持既有新契約門面契約，將首期保費銷帳委派給專責應用服務。 */
 	public PremiumMatchResult matchPremium(RemittanceSlipRequest request) {
-		// 繳費管道與繳款人身分是營運可維護代碼，正式寫入前必須再次以資料庫代碼定義驗證。
-		if (!codeDefinitionService.isActiveCode("initial-premium", "payment_channel_code",
-				request.paymentChannelCode()))
-			throw new BusinessException(NewContractErrorCode.INVALID_PAYMENT_CHANNEL);
-		if (!codeDefinitionService.isActiveCode("initial-premium", "payer_role_code", request.payerRoleCode()))
-			throw new BusinessException(NewContractErrorCode.INVALID_PAYER_ROLE);
-		PremiumDuePreview due = getPremiumDue(request.applicationNo());
-		BigDecimal difference = request.receivedAmount().subtract(due.calculatedPremiumAmount());
-		String status;
-		String reason = null;
-		if (!due.currencyCode().equals(request.currencyCode())) {
-			status = "CURRENCY_MISMATCH";
-			reason = "CURRENCY_MISMATCH";
-		} else if (difference.signum() < 0) {
-			status = "UNDERPAID";
-			reason = "AMOUNT_UNDERPAID";
-		} else if (difference.signum() > 0) {
-			status = "OVERPAID";
-			reason = "AMOUNT_OVERPAID";
-		} else
-			status = "MATCHED";
-		String slipId = UUID.randomUUID().toString(), matchId = UUID.randomUUID().toString();
-		try {
-			mapper.insertRemittance(slipId, request.paymentReceiptNo(), request.applicationNo(),
-					request.paymentChannelCode(), request.collectionReference(), request.currencyCode(),
-					request.receivedAmount(), status.equals("MATCHED") ? "MATCHED" : "RECEIVED", request.receivedAt(),
-					request.payerRoleCode());
-			mapper.insertPremiumMatch(matchId, due.premiumDueId(), slipId, due.calculatedPremiumAmount(),
-					request.receivedAmount(), difference, request.currencyCode(), status, reason);
-		} catch (DuplicateKeyException exception) {
-			throw new BusinessException(NewContractErrorCode.PAYMENT_ALREADY_MATCHED);
-		}
-		if (status.equals("MATCHED"))
-			mapper.updateDueStatus(due.premiumDueId(), "MATCHED");
-		mapper.updateApplicationMatch(request.applicationNo(), status,
-				NewContractApplicationStatus.WAITING_POLICY_ISSUANCE.newContractStageCode());
-		return new PremiumMatchResult(matchId, status, matchStatusDescription(status), due.calculatedPremiumAmount(),
-				request.receivedAmount(), difference, status.equals("MATCHED"));
-	}
-
-	private static String dueStatusDescription(String status) {
-		return switch (status) {
-			case "PENDING" -> "待收款";
-			case "MATCHED" -> "已銷帳";
-			default -> status;
-		};
-	}
-	private static String matchStatusDescription(String status) {
-		return switch (status) {
-			case "MATCHED" -> "已銷帳";
-			case "UNDERPAID" -> "短收";
-			case "OVERPAID" -> "溢收";
-			case "CURRENCY_MISMATCH" -> "幣別不符";
-			default -> status;
-		};
+		return initialPremiumService.matchPremium(request);
 	}
 
 	/** 核准後將保單排入指定執行日；過期日期與重複排程均拒絕寫入。 */
@@ -661,8 +604,7 @@ public class NewContractServiceImpl implements NewContractService {
 				decimal(row, "sum_assured_amount"), decimal(row, "premium_amount"),
 				newContractStage.newContractStageCode(), newContractStage.newContractStageNameEn(),
 				newContractStage.newContractStageDescriptionZhTw(), text(row, "underwriting_decision_code"),
-				contractStatusCode,
-				contractStatusDescription(contractStatusCode), text(row, "created_by"),
+				contractStatusCode, contractStatusDescription(contractStatusCode), text(row, "created_by"),
 				localDateTime(row.get("created_at")), text(row, "updated_by"), localDateTime(row.get("updated_at")),
 				text(row, "reviewer_id"), localDateTime(row.get("reviewed_at")), longNumber(row, "record_version"));
 	}
@@ -697,12 +639,12 @@ public class NewContractServiceImpl implements NewContractService {
 			throw new BusinessException(NewContractErrorCode.UNDERWRITING_CONCURRENT_MODIFICATION);
 		mapper.updateApplicationUnderwritingStage(request.applicationNo(), outcome.newContractStageCode(), operatorId);
 		mapper.insertUnderwritingDecisionAudit(UUID.randomUUID().toString(), caseNo, request.applicationNo(),
-				outcome.decisionCode(), outcome.newContractStageCode(), outcome.contractStatusCode(), request.reasonCode(),
-				request.reasonDescription(), operatorId);
+				outcome.decisionCode(), outcome.newContractStageCode(), outcome.contractStatusCode(),
+				request.reasonCode(), request.reasonDescription(), operatorId);
 		return new UnderwritingDecisionResult(request.applicationNo(), caseNo, outcome.decisionCode(),
 				outcome.decisionDescription(), outcome.newContractStageCode(), outcome.newContractStageNameEn(),
-				outcome.newContractStageDescriptionZhTw(),
-				outcome.contractStatusCode(), outcome.contractStatusDescription());
+				outcome.newContractStageDescriptionZhTw(), outcome.contractStatusCode(),
+				outcome.contractStatusDescription());
 	}
 
 	public PolicyReversalPreview previewReversal(String policyNo) {
@@ -721,9 +663,8 @@ public class NewContractServiceImpl implements NewContractService {
 		return new PolicyReversalPreview(policyNo, text(row, "application_no"), text(row, "underwriting_case_no"),
 				text(row, "policy_status"), applicationStage.newContractStageCode(),
 				applicationStage.newContractStageNameEn(), applicationStage.newContractStageDescriptionZhTw(),
-				text(row, "underwriting_status"),
-				localDate(row.get("effective_date")), policyVersion, appVersion, uwVersion, counts, blockers,
-				hash(policyNo + ":" + policyVersion + ":" + appVersion + ":" + uwVersion));
+				text(row, "underwriting_status"), localDate(row.get("effective_date")), policyVersion, appVersion,
+				uwVersion, counts, blockers, hash(policyNo + ":" + policyVersion + ":" + appVersion + ":" + uwVersion));
 	}
 
 	/** 分頁列出契約狀態為 01、可進一步檢查承保撤回條件的保單。 */

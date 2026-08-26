@@ -18,7 +18,7 @@ const props = withDefaults(
   {
     required: false,
     disabled: false,
-    minimumQueryLength: 2,
+    minimumQueryLength: 0,
     placeholder: '請輸入代碼或中文關鍵字',
   },
 )
@@ -49,6 +49,27 @@ function updateQuery(event: Event) {
     return
   }
   debounceTimer = setTimeout(() => void search(query), 250)
+}
+
+/** 使用者按下搜尋欄原生清除鈕時清除正式代碼、文字與候選清單。 */
+function clearSelection() {
+  inputText.value = ''
+  emit('update:modelValue', '')
+  options.value = []
+  error.value = null
+  open.value = false
+  inputElement.value?.setCustomValidity('')
+}
+
+/** 點入欄位即顯示第一頁權威代碼，讓元件同時具備下拉選擇與關鍵字搜尋能力。 */
+function openOptions() {
+  if (props.disabled) return
+  error.value = null
+  open.value = true
+  if (options.value.length > 0) return
+  const query = inputText.value.includes('｜') ? '' : inputText.value.trim()
+  if (query.length < props.minimumQueryLength) return
+  void search(query)
 }
 
 /** 每次只搜尋前 20 筆符合的資料庫代碼，避免下載完整大型代碼表。 */
@@ -103,7 +124,9 @@ onBeforeUnmount(() => {
         :disabled="disabled"
         :placeholder="placeholder"
         :aria-expanded="open"
+        @focus="openOptions"
         @input="updateQuery"
+        @search="clearSelection"
       />
       <div v-if="open" class="autocomplete-results" role="listbox">
         <p v-if="loading" class="autocomplete-state">搜尋中…</p>
@@ -113,6 +136,7 @@ onBeforeUnmount(() => {
           :key="option.code"
           type="button"
           role="option"
+          @mousedown.prevent
           @click="selectOption(option)"
         >
           {{ option.code }}｜{{ option.description }}

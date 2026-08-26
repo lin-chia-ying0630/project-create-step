@@ -7,7 +7,10 @@ import sys
 
 
 sql_pattern = re.compile(r"@(Select|Insert|Update|Delete)\b|\b(JdbcTemplate|Connection|Statement)\b")
-java_sql_keyword_pattern = re.compile(r"\b(SELECT|INSERT|UPDATE|DELETE)\b", re.IGNORECASE)
+java_sql_keyword_pattern = re.compile(
+    r"\b(?:SELECT\s+.+?\s+FROM|INSERT\s+INTO|UPDATE\s+[A-Za-z0-9_.]+\s+SET|DELETE\s+FROM)\b",
+    re.IGNORECASE | re.DOTALL,
+)
 
 
 def validate_layers(root: Path) -> list[str]:

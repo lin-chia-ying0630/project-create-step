@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 import tw.com.insurance.api.common.ResponseBodyDto;
+import tw.com.insurance.api.common.ApiSuccessCode;
 import tw.com.insurance.api.postalcode.dto.PostalCodeAreaDto;
 import tw.com.insurance.api.postalcode.service.PostalCodeService;
 
@@ -22,6 +23,6 @@ public class PostalCodeController {
 	@GetMapping({"/api/postal-codes/{postalCode}", "/api/v1/postal-codes/{postalCode}"})
 	ResponseBodyDto<PostalCodeAreaDto> findArea(
 			@PathVariable @NotBlank @Pattern(regexp = "[0-9]{3}([0-9]{3})?", message = "postalCode 必須為 3 或 6 碼數字") String postalCode) {
-		return ResponseBodyDto.success("郵遞區號查詢成功", service.findArea(postalCode));
+		return ResponseBodyDto.success(ApiSuccessCode.POSTAL_CODE_QUERIED, service.findArea(postalCode));
 	}
 }

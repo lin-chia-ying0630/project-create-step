@@ -11,6 +11,7 @@ import tw.com.insurance.api.newcontract.codedefinition.service.CodeDefinitionSer
 import tw.com.insurance.api.newcontract.dto.NewContractDtos.PaymentInstrumentValidationRequest;
 import tw.com.insurance.api.newcontract.persistence.NewContractMapper;
 import tw.com.insurance.api.newcontract.productdefinition.service.ProductDefinitionService;
+import tw.com.insurance.api.newcontract.service.InitialPremiumService;
 
 class NewContractServiceImplPaymentValidationTest {
 	private NewContractServiceImpl service;
@@ -19,7 +20,7 @@ class NewContractServiceImplPaymentValidationTest {
 	@BeforeEach
 	void setUp() {
 		service = new NewContractServiceImpl(mock(NewContractMapper.class), mock(CodeDefinitionService.class),
-				mock(ProductDefinitionService.class), "test-only-payment-token-key");
+				mock(ProductDefinitionService.class), mock(InitialPremiumService.class), "test-only-payment-token-key");
 	}
 
 	/** 合法信用卡應通過 Luhn 與有效年月檢查，且只回傳遮罩號碼及 Token。 */

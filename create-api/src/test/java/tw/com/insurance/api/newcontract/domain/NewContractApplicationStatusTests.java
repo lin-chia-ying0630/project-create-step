@@ -18,7 +18,6 @@ class NewContractApplicationStatusTests {
 	@Test
 	void fromCode_givenUnknownStage_throwsIllegalArgumentException() {
 		assertThatThrownBy(() -> NewContractApplicationStatus.fromCode("XX"))
-				.isInstanceOf(IllegalArgumentException.class)
-				.hasMessageContaining("未知的新契約階段碼");
+				.isInstanceOf(IllegalArgumentException.class).hasMessageContaining("未知的新契約階段碼");
 	}
 }
