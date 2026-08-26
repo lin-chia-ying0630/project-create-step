@@ -3,22 +3,18 @@ import { computed, onMounted, ref } from 'vue'
 import QueryListPanels from '../../../shared/components/QueryListPanels.vue'
 import QueryConditionForm from '../../../shared/components/QueryConditionForm.vue'
 import PageNavigator from '../../../shared/components/PageNavigator.vue'
+import StatusMessage from '../../../shared/components/StatusMessage.vue'
 import { codeDefinitionApi } from '../../../shared/api/codeDefinitionApi'
 import type {
   CodeDefinitionOption,
   CodeDefinitionTableOption,
 } from '../../../shared/types/codeDefinition'
 import type { PageResult } from '../../../shared/types/common'
+import { createEmptyPageResult } from '../../../shared/utils/pagination'
 
 const tableOptions = ref<CodeDefinitionTableOption[]>([])
 const selectedTableKey = ref('customer-kyc::occupation_code')
-const resultPage = ref<PageResult<CodeDefinitionOption>>({
-  items: [],
-  totalItems: 0,
-  page: 1,
-  pageSize: 10,
-  totalPages: 0,
-})
+const resultPage = ref<PageResult<CodeDefinitionOption>>(createEmptyPageResult())
 const loading = ref(false)
 const error = ref<string | null>(null)
 const pageIndex = ref(0)
@@ -181,7 +177,7 @@ onMounted(initialize)
       </template>
     </QueryListPanels>
 
-    <p v-if="error" class="status-message error" role="alert">{{ error }}</p>
+    <StatusMessage :message="error" type="error" />
   </section>
 </template>
 

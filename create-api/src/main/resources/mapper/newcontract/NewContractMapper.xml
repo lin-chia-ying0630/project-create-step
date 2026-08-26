@@ -17,7 +17,7 @@
     SELECT birth_date FROM customer.customer_master WHERE customer_id=#{customerId} AND record_status='ACTIVE'
   </select>
   <insert id="nextPolicyNumber">
-    INSERT INTO new_contract.policy_number_sequence () VALUES ()
+    INSERT INTO main.policy_number_sequence () VALUES ()
   </insert>
   <select id="lastInsertId" resultType="long">
     SELECT LAST_INSERT_ID()
@@ -352,7 +352,7 @@
      WHERE underwriting_case_no=#{caseNo} AND record_version=#{version} AND contract_status_code='01'
   </update>
   <insert id="insertReversalAudit">
-    INSERT INTO new_contract.policy_issuance_reversal_audit
+    INSERT INTO main.policy_issuance_reversal_audit
             (reversal_audit_id,policy_no,application_no,underwriting_case_no,reason_code,reason_description,
              operator_id,request_id,before_content,after_content,before_content_hash,after_content_hash,occurred_at)
             VALUES (#{auditId},#{policyNo},#{applicationNo},#{caseNo},#{reasonCode},#{reasonDescription},

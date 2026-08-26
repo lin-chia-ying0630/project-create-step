@@ -17,11 +17,10 @@ public final class UnderwritingInquiryDtos {
 			String insuredCustomerReference, String insuredNameMasked, String productCode, LocalDate applicationDate,
 			LocalDate requestedEffectiveDate, String currencyCode, BigDecimal sumAssuredAmount,
 			BigDecimal premiumAmount, String newContractStageCode, String newContractStageNameEn,
-			String newContractStageDescriptionZhTw,
-			String contractStatus, String contractStatusDescription, String underwritingStatus,
-			String underwritingStatusDescription, String decisionCode, String decisionDescription, String inquiryStatus,
-			String inquiryStatusDescription, LocalDateTime issuedAt, LocalDateTime resolvedAt,
-			List<InquiryItem> items) {
+			String newContractStageDescriptionZhTw, String contractStatus, String contractStatusDescription,
+			String underwritingStatus, String underwritingStatusDescription, String decisionCode,
+			String decisionDescription, String inquiryStatus, String inquiryStatusDescription, LocalDateTime issuedAt,
+			LocalDateTime resolvedAt, List<InquiryItem> items) {
 		@Deprecated
 		@JsonProperty("newContractStage")
 		public String newContractStage() {

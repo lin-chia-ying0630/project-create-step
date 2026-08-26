@@ -18,11 +18,10 @@ class CodeDefinitionServiceImplTest {
 	/** 職業代碼筆數再多也只應回傳要求的單頁資料與正確頁數。 */
 	@Test
 	void shouldReturnOnlyRequestedCodeDefinitionPage() {
-		CodeDefinitionDto option = new CodeDefinitionDto("01010101", "測試職業", null, "01", "測試大分類",
-				"0101", "測試中分類", "測試工作", "TEST-2026");
+		CodeDefinitionDto option = new CodeDefinitionDto("01010101", "測試職業", null, "01", "測試大分類", "0101", "測試中分類",
+				"測試工作", "TEST-2026");
 		when(mapper.countActiveOptions("customer-kyc", "occupation_code", "測試")).thenReturn(1324L);
-		when(mapper.findActiveOptionPage("customer-kyc", "occupation_code", 10, 10, "測試"))
-				.thenReturn(List.of(option));
+		when(mapper.findActiveOptionPage("customer-kyc", "occupation_code", 10, 10, "測試")).thenReturn(List.of(option));
 
 		var result = service.findActiveOptionPage("customer-kyc", "occupation_code", 2, 10, " 測試 ");
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { get } from './apiClient'
+import { get, jsonRequest } from './apiClient'
 
 describe('apiClient', () => {
   afterEach(() => {
@@ -56,5 +56,36 @@ describe('apiClient', () => {
       message: '測試錯誤',
       status: 422,
     })
+  })
+
+  it('JSON request 統一序列化 body 並保留額外追蹤 header', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      Response.json({
+        success: true,
+        successCode: 'TEST-2001',
+        message: '成功',
+        errorCode: null,
+        errorMessage: null,
+        data: { id: 'result-01' },
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(
+      jsonRequest('/api/example', 'POST', { name: '測試' }, { 'X-Request-ID': 'request-01' }),
+    ).resolves.toEqual({ id: 'result-01' })
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/example',
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Request-ID': 'request-01',
+        },
+        body: JSON.stringify({ name: '測試' }),
+      }),
+    )
   })
 })

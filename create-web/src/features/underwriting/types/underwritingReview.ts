@@ -1,3 +1,5 @@
+import type { PageResult } from '../../../shared/types/common'
+
 export interface UnderwritingReviewPreview {
   applicationNo: string
   policyNo: string | null
@@ -41,13 +43,7 @@ export interface UnderwritingReviewSummary {
   reviewedAt: string | null
 }
 
-export interface UnderwritingReviewPage {
-  items: UnderwritingReviewSummary[]
-  totalItems: number
-  page: number
-  pageSize: number
-  totalPages: number
-}
+export type UnderwritingReviewPage = PageResult<UnderwritingReviewSummary>
 
 export interface UnderwritingOutcomeOption {
   decisionCode: string

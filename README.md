@@ -4,6 +4,15 @@
 
 這個 repository 維護一套供 GitHub Copilot／Codex 使用的保險系統 SA（System Analyst）規範與 Skills。預設使用繁體中文，技術基準為 Spring Boot 3、Java 17、Maven Wrapper、MyBatis、MySQL、Flyway、Docker Compose、Vue 3、TypeScript、Pinia 與 Vite。
 
+## 目前專案健康狀態
+
+- `create-api`：Spring Boot API，已接上 Spring Security 與 OAuth2 Resource Server。
+- `create-batch`：Spring Batch 批次模組，含 underwriting validation pipeline。
+- `create-web`：Vue 3 + Vite 前端，已具備單元測試與型別檢查。
+- `.github/workflows/ci.yml` 會阻擋治理漂移、建置／測試失敗、高風險相依套件、掃描器錯誤及 secret 洩漏，並產生 Maven／npm CycloneDX SBOM；平台端 branch protection 是否已啟用仍須另外查核。
+
+## 可搬移治理層
+
 文件以 `<backend-module>`、`<batch-module>`、`<frontend-module>` 表示目標專案實際採用的後端、批次與前端模組；套用 Skill 時必須先從 repository 找到真實名稱，不得把佔位符建立成目錄。模組責任與開發 Gate 見 `docs/analysis/framework-standards/00-development-readiness.md`。
 
 跨層契約、`ResponseBodyDto<T>`、OpenAPI、繁中 metadata、MyBatis／Flyway、Docker health check 及前端驗證方式，以 `skills/start-insurance-project/`、`skills/enforce-mybatis-three-layer/` 與 `skills/enforce-code-writing-standards/` 為建立及檢查入口；建立新專案時仍須依實際 repository 重新確認版本、模組與供應鏈安全性。
@@ -30,11 +39,15 @@
 ├── AGENTS.md
 ├── README.md
 ├── compose.yaml
-├── <backend-module>/
-├── <batch-module>/
-├── <frontend-module>/
+├── create-api/
+├── create-batch/
+├── create-web/
+├── .agents/
+│   └── skills/<name> -> ../../skills/<name>
 ├── .github/
-│   └── copilot-instructions.md
+│   ├── copilot-instructions.md
+│   ├── dependabot.yml
+│   └── workflows/ci.yml
 ├── docs/
 │   └── analysis/
 │       ├── framework-standards/
@@ -92,10 +105,12 @@
 
 每個 Skill 目錄至少包含 `SKILL.md` 與 `agents/openai.yaml`。
 
+## 本 repository 實作層
+
 前端程式依 feature 放置：
 
 ```text
-<frontend-module>/src/
+create-web/src/
 ├── features/<feature>/
 │   ├── api/
 │   ├── types/
@@ -113,7 +128,7 @@
 
 完整銀行帳號或信用卡號只送至 `/api/v1/new-contract/payment-instruments/validate` 做格式檢核與不可逆代碼化；正式要保資料與覆核內容僅保存 Token、遮罩值及驗證狀態，不保存完整號碼、CVV、PIN，也不得輸出至 log。附件資料只保存受控 DMS／物件儲存參照及完整性 metadata，檔案內容不直接存入業務 JSON。
 
-前端導覽由 `<frontend-module>/src/router/index.ts` 集中管理，使用 Vue Router history mode。路由名稱、URL、頁面標題及側邊選單項目共用同一份定義；Nginx 以 `try_files ... /index.html` 支援直接開啟及重新整理深層網址。
+前端導覽由 `create-web/src/router/index.ts` 集中管理，使用 Vue Router history mode。路由名稱、URL、頁面標題及側邊選單項目共用同一份定義；Nginx 以 `try_files ... /index.html` 支援直接開啟及重新整理深層網址。
 
 要保系統提供 `/code-definitions` 的唯讀「Code Definitions 代碼定義」頁面，依代碼群組與欄位查詢資料庫目前生效的動態代碼及繁體中文說明；畫面不另行維護代碼對照。
 
@@ -123,7 +138,9 @@
 
 客戶類型主檔只保存一碼：`1｜自然人（PERSON）`、`2｜公司（ORGANIZATION）`，英文識別與中文說明由 `new_contract.code_definition` 管理。國家 `TW` 與幣別 `TWD` 等正式標準代碼不縮碼，但輸入畫面必須使用代碼定義下拉選單顯示中文。
 
-全域視覺樣式集中於 `<frontend-module>/src/shared/styles/style.scss`，統一維護色彩、斷點、頁面寬度、查詢列比例、頁籤高度、選單、表單控制項與按鈕的長寬高及狀態訊息；feature-specific 樣式只保留業務專屬版面，不得覆寫共用控制項尺寸或重新定義第二份全域設計 token。登打分頁、客戶類型及覆核分類等卡片式選擇一律使用 `SectionTabNavigator.vue`。
+全域視覺樣式集中於 `create-web/src/shared/styles/style.scss`，統一維護色彩、斷點、頁面寬度、查詢列比例、頁籤高度、選單、表單控制項與按鈕的長寬高及狀態訊息；feature-specific 樣式只保留業務專屬版面，不得覆寫共用控制項尺寸或重新定義第二份全域設計 token。登打分頁、客戶類型及覆核分類等卡片式選擇一律使用 `SectionTabNavigator.vue`。
+
+前端 JSON 寫入統一使用 `shared/api/apiClient.ts` 的 `jsonRequest`，不得在 feature 重複設定 `Content-Type` 與 `JSON.stringify`；清單空狀態使用 `shared/utils/pagination.ts` 的 `createEmptyPageResult`，頁面成功／錯誤提示使用 `StatusMessage.vue`。錯誤提示由共用元件提供 `role="alert"`，不得在各頁重複維護可及性屬性。
 
 按鈕依動作語意固定使用共用樣式：查詢、送出及排入作業使用青綠實心 `primary-button`；重新整理、查看、清除、取消及頁面導覽使用不填色的青綠外框 `secondary-button`；承保撤回固定使用藍色實心 `reversal-button`；刪除等不可逆危險動作才使用紅色 `danger-button`。feature scoped 樣式不得覆蓋這些語意顏色。
 
@@ -131,7 +148,7 @@
 
 前端採裝置無關的 Responsive Web Design：所有裝置使用同一份 route、Vue component、DOM、API 與業務功能，只依 viewport 可用空間自動重排。禁止 user-agent／裝置型號分支或手機專用頁。頁面至少支援 320px viewport，不得產生整頁水平捲動；空間不足時表單改為單欄，導覽、頁籤與寬表格只在自身容器內橫向捲動。交付前以 320×568、390×844 與桌面 viewport 驗證相同功能。
 
-瀏覽器渲染入口由 `<frontend-module>/index.html` 統一設定繁中語系、UTF-8、device-width viewport、初始縮放、theme color 與 `viewport-fit=cover`。共用 layout 使用 dynamic viewport height 與 safe-area inset 適應瀏覽器可用區域，同時保留使用者縮放能力。
+瀏覽器渲染入口由 `create-web/index.html` 統一設定繁中語系、UTF-8、device-width viewport、初始縮放、theme color 與 `viewport-fit=cover`。共用 layout 使用 dynamic viewport height 與 safe-area inset 適應瀏覽器可用區域，同時保留使用者縮放能力。
 
 ## 核心 SA 流程
 
@@ -285,28 +302,38 @@ GitHub Copilot 會使用 `.github/copilot-instructions.md`。可在 Copilot Chat
 5. 驗證每個 Skill：
 
 ```bash
-python3 /Users/linjiaying/.codex/skills/.system/skill-creator/scripts/quick_validate.py skills/<skill-name>
+python3 "${CODEX_HOME}/skills/.system/skill-creator/scripts/quick_validate.py" skills/<skill-name>
 ```
 
 若執行環境缺少 `PyYAML`，先回報環境限制；不得宣稱官方驗證器已通過。
+
+本機首次執行可使用 repository 固定的治理驗證環境：
+
+```bash
+python3 -m venv .venv-governance
+.venv-governance/bin/pip install -r requirements-governance.txt
+.venv-governance/bin/python "${CODEX_HOME}/skills/.system/skill-creator/scripts/quick_validate.py" skills/<skill-name>
+```
 
 修改 Workflow、README 或 Skills 後，另執行一致性檢查，避免路由、目錄、frontmatter、`agents/openai.yaml`、文件連結或禁止條款漂移：
 
 ```bash
 python3 skills/enforce-code-writing-standards/scripts/check_workflow_consistency.py .
 python3 skills/enforce-code-writing-standards/scripts/check_skill_portability.py .
-python3 -m unittest skills/enforce-code-writing-standards/scripts/test_check_workflow_consistency.py
-python3 -m unittest skills/enforce-code-writing-standards/scripts/test_check_skill_portability.py
+python3 -m unittest discover -s skills/enforce-code-writing-standards/scripts -p 'test_*.py'
+python3 scripts/check_supply_chain.py .
+python3 -m unittest discover -s scripts -p 'test_*.py'
 ```
 
-## 三包建置與啟動
+## 本 repository 三模組建置與啟動
 
-下列指令為跨專案範本；執行前先將 module 佔位符替換為目標 repository 的實際路徑，未採用的模組直接省略。
+目前 root `pom.xml` 聚合 `create-api` 與 `create-batch`，前端為具 `package-lock.json` 的 `create-web`。真實驗證命令如下；可搬移 Skill 中的 `<backend-module>` 等佔位符只描述目標專案，不是本 repository 的執行路徑。
 
 ```bash
-cd <backend-module> && ./mvnw test
-cd <batch-module> && ./mvnw test
-cd <frontend-module> && npm ci && npm run build && npm audit --audit-level=high
+cd create-api && ./mvnw verify
+cd create-batch && ./mvnw verify
+cd create-web && npm ci && npm run test:ci && npm run build
+cd create-web && npm audit --audit-level=high
 docker compose up --build mysql api web
 ```
 
@@ -316,9 +343,9 @@ docker compose up --build mysql api web
 docker compose --profile batch run --rm batch --spring.batch.job.name=<已實作的Job名稱>
 ```
 
-第一條業務規格已建立為「批次承保作業」：`<backend-module>` 的 Flyway 建立 `new_contract` 要保、核保、照會、規則結果、稽核與 outbox，並以 `main.policy_contract` 作正式保單寫入邊界；`<batch-module>` 執行基本檢核，有問題建立照會，全部通過才承保。完整規格見 `docs/analysis/new-contract/underwriting/00-requirements.md`。
+第一條業務規格已建立為「批次承保作業」：`create-api` 的 Flyway 建立 `new_contract` 要保、核保、照會、規則結果、稽核與 outbox，並以 `main.policy_contract` 作正式保單寫入邊界；`create-batch` 執行基本檢核，有問題建立照會，全部通過才承保。完整規格見 `docs/analysis/new-contract/underwriting/00-requirements.md`。
 
-目前已完成本機開發用的客戶建立、保單登打、首期保險費收款與銷帳、批次承保作業排程與紀錄查詢、核保照會單查詢與 PDF，以及未生效保單承保撤回 API／畫面。客戶身分證、聯絡方式與地址採 AES-GCM 加密，身分證另存不可逆雜湊供查重；姓名只有 `customer.customer_master` 是可維護來源，送件資料只保存 `customer_id` 與不可變快照參考。
+目前已完成本機開發用的自然人客戶調整（建立與修改）、保單登打、首期保險費收款與銷帳、批次承保作業排程與紀錄查詢、核保照會單查詢與 PDF，以及未生效保單承保撤回 API／畫面。客戶身分證、聯絡方式與地址採 AES-GCM 加密，身分證另存不可逆雜湊供查重；修改送審在加密覆核 payload 保存 `before`／`after` 快照，核准後更新原始正式資料，不為每次欄位異動另建重複歷程資料。
 
 本機啟動前複製 `.env.example` 為 `.env`，將 `PII_ENCRYPTION_KEY` 換成至少 24 字元的隨機密鑰；`.env` 已排除版本控制。測試入口為 `http://localhost:5173`，API 為 `http://localhost:8082`，MySQL 為 `127.0.0.1:3308`。
 
@@ -345,7 +372,7 @@ SELECT COUNT(*) AS local_test_case_count
 驗收結果必須為最新版本 V39 且 `success = 1`、`local_test_case_count = 0`，並確認 `/actuator/health` 回傳 `UP`。若歷程存在失敗版本，先查明最底層 `SQL State`、`Error Code` 與失敗 statement；不得直接以 Flyway repair 掩蓋部分完成的 MySQL DDL。
 ### Northflank MySQL 連線
 
-`<backend-module>` 可直接連線 Northflank MySQL Addon，且不需要把資料庫密碼寫入 image、Git 或部署命令。先在 Northflank 建立 MySQL Addon，再以 Secret Group 連結該 Addon，並把 Addon 輸出的 secret 設為下列 alias 後套用至 Spring Boot Service：
+`create-api` 可直接連線 Northflank MySQL Addon，且不需要把資料庫密碼寫入 image、Git 或部署命令。先在 Northflank 建立 MySQL Addon，再以 Secret Group 連結該 Addon，並把 Addon 輸出的 secret 設為下列 alias 後套用至 Spring Boot Service：
 
 | Spring Boot 環境變數 | Northflank Addon secret | 必填 | 用途 |
 |---|---|---:|---|
@@ -365,7 +392,10 @@ Northflank Service 的容器連接埠維持 `8080`；若平台注入 `PORT`，Sp
 
 | 功能 | API | 說明 |
 |---|---|---|
-| 客戶資料建立 | `POST /api/v1/customers` | 單一交易寫入客戶、證件、聯絡、地址、姓名歷程、KYC、同意及稽核。 |
+| SQL 欄位資料字典 | `GET /api/v1/metadata/sql-fields` | 回傳所有 SQL 實體的 `tableName`、`columnName`、API 欄位名及繁體中文名稱；與 `code-definition` 動態代碼 API 分離，前端不得另建欄位對照表。 |
+| 自然人客戶調整 | `GET /api/v1/customers/{customerId}/edit`、`PUT /api/v1/customers/{customerId}` | 授權解密既有資料供回填；修改送審保存加密前後快照，核准後以版本鎖更新主檔、聯絡、地址與 KYC。 |
+| 客戶資料建立 | `POST /api/v1/customers` | 單一交易寫入客戶、證件、聯絡、地址、KYC、同意及稽核，不另寫姓名歷程。 |
+| 客戶完整查詢與刪除 | `GET /api/v1/customers/{customerId}`、`DELETE /api/v1/customers/{customerId}` | 完整查詢會留下敏感存取稽核；刪除送覆核並於核准後將主檔邏輯停用為 `INACTIVE`，不物理刪除客戶與稽核資料。 |
 | 保單登打 | `POST /api/v1/new-contract/applications` | 建立要保案件與首期應繳。 |
 | 首期保險費收款與銷帳 | `GET .../initial-premium`、`POST .../remittance-slips` | 查詢應收後由「新增送金單」登錄繳費憑證及實收金額並送覆核；核准後才建立送金單、比對應收與實收並決定是否完成銷帳。舊路徑 `POST .../initial-premium-payments/reconcile` 與 `POST .../remittance-slips/match` 暫保留相容。 |
 | 核保照會單 | `GET .../underwriting-inquiries/{query}`、`GET .../{query}/pdf` | 依照會單號或要保書號碼顯示核保未通過項目，並產生繁體中文 PDF。測試資料為 `DEMO-INQ-001`。 |
@@ -377,15 +407,21 @@ Northflank Service 的容器連接埠維持 `8080`；若平台注入 `PORT`，Sp
 
 ## SSO 授權邊界
 
+`create-api` 的固定成功訊息統一由共用 `ApiSuccessCode` enum 管理，每個訊息都有唯一 `{模組}-{四位數字}` 編號與繁中 `message`。Controller 只能呼叫 `ResponseBodyDto.success(ApiSuccessCode, data)`，不得直接放成功訊息字串；成功回應同時提供 `successCode` 與既有 `message`，錯誤回應仍使用 `errorCode`／`errorMessage`。
+
 公開測試站設定 `AUTH_MODE=demo` 時會提供不含個資的固定 `demo-user` 測試身分，讓所有 Controller 仍維持同一份 JWT principal 契約。應用程式在未設定時安全預設為 `AUTH_MODE=sso`，未知模式會拒絕啟動，不再自動降級成 Demo；Demo 模式只供展示／開發環境使用，不代表公司 SSO 已完成。
 
 Northflank 的 `a-linlin/create-api` 是 `https://p01--create-web--kkj9gmg9xdcp.code.run/` 對應的公開測試 API，必須明確保留 `AUTH_MODE=demo`。變更 Northflank combined service 時，`runtimeEnvironment` 會整組取代，更新前必須先保留既有資料庫連線與加密密鑰設定，不得只送單一環境變數。部署後依序確認 `/api/auth/me` 回傳 `200` 與 `demo-user`、`/api/v1/reviews` 回傳 `200`，並以瀏覽器直接開啟 `/reviews`，確認沒有登入重新導向循環。前端路由守衛只有在 `/api/auth/me` 明確回傳 401 或 403 時導向統一入口；部署重啟期間的 502／503 或瀏覽器網路失敗必須保留目前 route，交由頁面顯示服務暫時無法使用，不得導回同源首頁形成重新導向迴圈。
 
-正式環境必須設定 `AUTH_MODE=sso`，此時 `<backend-module>` 的 `/api/**` 只接受 `SSO_ACCESS_TOKEN` HttpOnly Cookie 中的 RS256 JWT。後端會透過 `SSO_JWK_SET_URI` 驗證簽章，並檢查 `SSO_ISSUER`、有效期限及 `aud=NEW_CONTRACT`；未通過一律回傳 `401`。前端啟動及換頁會呼叫 `/api/auth/me`，未登入時依 `VITE_PORTAL_URL` 返回統一入口；正式環境未設定、設定格式無效，或誤設為同一公開主機的 `:5174` 時，皆維持同源 HTTPS。本機需要 `5174` 統一入口時必須明確設定 `VITE_PORTAL_URL=http://localhost:5174/`。本機 Compose 已設定 `host.docker.internal` 讀取入口 JWKS。
+正式環境必須設定 `AUTH_MODE=sso`，此時 `create-api` 的 `/api/**` 只接受 `SSO_ACCESS_TOKEN` HttpOnly Cookie 中的 RS256 JWT。後端會透過 `SSO_JWK_SET_URI` 驗證簽章，並檢查 `SSO_ISSUER`、有效期限及 `aud=NEW_CONTRACT`；未通過一律回傳 `401`。前端啟動及換頁會呼叫 `/api/auth/me`，未登入時依 `VITE_PORTAL_URL` 返回統一入口；正式環境未設定、設定格式無效，或誤設為同一公開主機的 `:5174` 時，皆維持同源 HTTPS。本機需要 `5174` 統一入口時必須明確設定 `VITE_PORTAL_URL=http://localhost:5174/`。本機 Compose 已設定 `host.docker.internal` 讀取入口 JWKS。
+
+V45 建立 `app_user`、`app_role`、`screen_permission`、使用者角色及角色畫面關聯檔。`/authorization` 主頁只顯示使用者授權清單，新增使用者、角色指派與角色畫面權限共用彈跳視窗；只有 `ADMIN` 可呼叫管理 API。只有具有有效 `REVIEWER` 角色的人員可呼叫覆核清單、明細、核准及退回 API，不能只靠前端隱藏按鈕。`/reviewers` 與 `/api/v1/authorization/reviewers` 提供覆核人員查詢、新增、修改及刪除；新增時從既有使用者選取並掛上 `REVIEWER`，不建立重複主檔，刪除只解除 `REVIEWER` 角色並保留帳號及其他角色。查詢 SQL 及新增、修改、刪除 Service 都以目前 JWT `sub` 排除本人；Maker 與 Checker 相同時，覆核決策仍由 Service 再次拒絕。使用者、角色、覆核人員及畫面權限異動會與正式授權寫入同一交易的 `authorization_audit_event`。
+
+全站頂端列使用既有 `/api/v1/authorization/me` 共用快取顯示目前使用者帳號與繁中角色名稱；角色名稱由後端固定 `AuthorizationRole` enum 回傳，前端不建立第二份角色翻譯表。相同回應中的 `roleCodes` 與 `routeNames` 繼續作為權限判斷契約，顯示文字不得取代後端授權檢核。
 
 ## 要保作業 Maker-Checker 覆核
 
-所有會修改正式資料的操作先建立 `business_review_case`，核准前不呼叫原業務 Service。覆核工作台 `/reviews` 統一處理客戶建立、保單登打、承保撤回、批次承保作業及首期保費資料；保單號碼編發也視為保單登打類別的資料異動。
+所有會修改正式資料的操作先建立 `business_review_case`，核准前不呼叫原業務 Service。覆核工作台 `/reviews` 統一處理客戶建立、客戶修改、保單登打、承保撤回、批次承保作業及首期保費資料；客戶修改逐欄顯示 `before`／`after` 快照，保單號碼編發也視為保單登打類別的資料異動。
 
 批次承保作業畫面以「要保書號碼或正式保單號碼＋執行日」送覆核；核准後寫入 `underwriting_batch_request.requested_business_date`，排程請求狀態先記為 `W`（等待）。排程器每日 21:00（Asia/Taipei）啟動，只原子領取要保案件狀態為 `PW`、排程請求狀態為 `W`，且 `requested_business_date = 當日臺北日期` 的案件；領件後排程狀態改為 `P`（處理中）。案件必須已有要保人與被保險人、基本金額及日期有效、已於案件建立時固定正式保單號碼，且首期保險費已銷帳；全部通過時狀態改為 `S`（完成）並寫入正式保單主檔，任一條件未通過則改為 `R`（照會／退件）。過去的執行日不得新增，以免留下不會再被排程領取的資料。
 
@@ -409,9 +445,13 @@ Northflank 的 `a-linlin/create-api` 是 `https://p01--create-web--kkj9gmg9xdcp.
 
 所有資料查詢清單預設每頁 10 筆，使用共用 `PageNavigator.vue` 提供 10、20、50、100 筆選項；頁碼與每頁筆數必須送至後端，SQL 以 `LIMIT`／`OFFSET` 只回傳當頁資料，前端不得對完整資料集或後端已分頁資料再次切片。代碼下拉選單為維持既有 typed API 相容性可使用完整有效選項端點，但 `/code-definitions` 查詢頁固定使用分頁端點，不得一次載入全部職業代碼。
 
+客戶摘要與覆核清單另提供選用的 cursor 模式：省略 `cursor` 時保留上述 page 契約，傳入空字串時從 cursor 第一頁開始，後續以回應的 `nextCursor` 查詢。cursor 模式分別固定使用唯一的 `customerId` 與 `reviewId` 排序，回應增列 `nextCursor`、`hasNext`，並將查詢條件摘要綁入 token；既有 page API client 與畫面不需改用 cursor，也不得在 token 保存可還原的個資查詢值。
+
 客戶職業欄位使用共用 `CodeDefinitionAutocomplete.vue`；使用者輸入至少兩個字元後才搜尋，前端延遲 250ms 並取消舊請求，後端每次最多回傳前 20 筆符合的職業代碼。進入客戶建立頁時不得再預載全部 1,324 筆職業資料，且使用者必須從搜尋結果選取有效代碼。
 
-資料建立與資料查詢使用不同 route 與側邊選單入口；例如 `/customers/new` 只顯示客戶建立表單，`/customers` 只顯示客戶查詢清單。
+一般資料建立與查詢使用不同 route；自然人客戶依業務要求使用 `/customers/new`「客戶資料調整」整合既有客戶查詢、帶入修改與新客戶建立，`/customers` 仍保留純摘要查詢入口。修改模式鎖定證件類型與證件號碼，所有變更送覆核後才更新正式資料。
+
+客戶新增、完整查詢、修改與刪除共用同一個客戶資料彈跳視窗：新增模式每次以空白內容開啟、查詢及刪除模式全欄唯讀、修改模式只開放可異動欄位。視窗以 `v-for` 依控制項 metadata 產生欄位，所有欄位繁中名稱由 `/api/v1/metadata/sql-fields` 提供，前端不保存第二份欄名對照。刪除為 Maker-Checker 邏輯停用，核准前正式狀態不變。
 
 保單登打與覆核工作台的多區段導航統一使用 `SectionTabNavigator.vue`，採「頁次＋功能名稱」卡片頁籤；窄畫面由頁籤導航本身水平捲動。覆核功能的英文 operation type 與繁中顯示名稱以後端 `ReviewOperationType` 為唯一資料字典來源，`/api/v1/reviews/operation-types` 提供前端對照；`ReviewOperationTabs.vue` 只以 `v-for` 呈現 API 資料，覆核工作台不得再建立第二份對照陣列。
 
@@ -419,7 +459,33 @@ Northflank 的 `a-linlin/create-api` 是 `https://p01--create-web--kkj9gmg9xdcp.
 
 V30 建立 `TEST-NC-0001`～`TEST-NC-0100` 與對應的 `TEST-UW-0001`～`TEST-UW-0100` 虛構案件，平均分布於 `AP／PW／NP／NW／NR／UW／US／NS／AS／RS／DS／CS／PS`，每個階段至少 7 筆，僅供本機及整合測試。
 
-資料庫 migration 以英文 table／column 識別字維持跨系統契約，並以繁中 `COMMENT` 定義業務名稱。本次首期保費、送金單、銷帳、批次承保作業排程與批次執行表的表名及全部欄位，已由 V21 補齊繁中 metadata；既有 migration 不回改 checksum，後續名稱調整以新的 forward-only migration 更新。
+資料庫 migration 以英文 table／column 識別字維持跨系統契約，並以繁中 `COMMENT` 定義業務名稱。V21 補齊首期保費、送金單、銷帳與批次承保欄位；V43 再補齊目前 SQL 實體仍缺少的表名與欄位繁中 metadata。既有 migration 不回改 checksum，後續名稱調整一律以新的 forward-only migration 更新；前端顯示名稱改由 `/api/v1/metadata/sql-fields` 取得，不與 `code-definition` 混用。
+
+`SqlFieldName` 不再人工逐欄維護。`scripts/generate_sql_field_names.py` 會從已完成 Flyway 的 MySQL `information_schema.columns` 讀取所有非系統 schema 的全部欄位，排除 MySQL 系統 schema 與 `flyway_schema_history`，並將 SQL `COMMENT` 轉為 enum 的繁中名稱。無法由 `snake_case` 推算的 API payload 欄位只放在 `scripts/sql-field-name-overrides.json`，不得在前端建立第二份對照。
+
+本機 schema 更新後執行：
+
+```bash
+SQL_METADATA_MYSQL_HOST=127.0.0.1 \
+SQL_METADATA_MYSQL_PORT=3306 \
+SQL_METADATA_MYSQL_USER=<database-user> \
+SQL_METADATA_MYSQL_PASSWORD=<database-password> \
+python3 scripts/generate_sql_field_names.py --mysql --write
+cd create-api && ./mvnw spotless:apply
+```
+
+提交前及 CI 執行唯讀比對：
+
+```bash
+SQL_METADATA_MYSQL_HOST=127.0.0.1 \
+SQL_METADATA_MYSQL_PORT=3306 \
+SQL_METADATA_MYSQL_USER=<database-user> \
+SQL_METADATA_MYSQL_PASSWORD=<database-password> \
+python3 scripts/generate_sql_field_names.py --mysql --check
+python3 -m unittest scripts/test_generate_sql_field_names.py
+```
+
+缺少繁中 `COMMENT`、仍含 `TODO／TBD／待補`、重複 SQL 欄位、找不到 override 欄位或 enum 未同步時，檢查必須失敗。CI 使用一次性 MySQL 跑完全部 Flyway 後檢查，不會連線或修改開發與正式資料庫。
 
 | 邊界 | 責任 |
 |---|---|

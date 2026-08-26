@@ -1,0 +1,33 @@
+spring:
+  application.name: create-api
+  datasource:
+    # IntelliJ 本機 Debug 只使用 DB_*；避免部署用 MYSQL_* 覆蓋本機連線。
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/new_contract?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:12345678}
+    hikari:
+      # 連線池大小可依 Northflank Addon 方案的連線上限調整，避免單一服務耗盡資料庫連線。
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:8}
+      minimum-idle: ${DB_POOL_MIN_IDLE:2}
+      connection-timeout: ${DB_CONNECTION_TIMEOUT_MS:30000}
+      max-lifetime: ${DB_MAX_LIFETIME_MS:1700000}
+  flyway:
+    enabled: true
+    # Flyway 與 datasource 必須使用同一個本機 MySQL 連線。
+    url: ${DB_MIGRATION_URL:${DB_URL:jdbc:mysql://127.0.0.1:3306/new_contract?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}}
+    user: ${DB_MIGRATION_USER:${DB_USER:root}}
+    password: ${DB_MIGRATION_PASSWORD:${DB_PASSWORD:12345678}}
+mybatis:
+  mapper-locations: classpath*:mapper/**/*.xml
+  configuration.map-underscore-to-camel-case: true
+management:
+  endpoints.web.exposure.include: health,info
+  endpoint.health.probes.enabled: true
+server.port: ${SERVER_PORT:${PORT:8080}}
+app.pii-encryption-key: ${PII_ENCRYPTION_KEY}
+sso:
+  # 正式安全預設為 SSO；沒有 SSO 的公開測試站可明確設定 AUTH_MODE=demo。
+  mode: ${AUTH_MODE:sso}
+  issuer: ${SSO_ISSUER:http://192.168.1.104:8083}
+  jwk-set-uri: ${SSO_JWK_SET_URI:http://localhost:8083/.well-known/jwks.json}
+  audience: ${SSO_AUDIENCE:NEW_CONTRACT}

@@ -63,7 +63,7 @@ insurance_application (1)
 | `underwriting_inquiry` | 確認不存在未結案照會；歷史照會留存 | 不複製內容，以核保案件關聯追溯 |
 | `underwriting_inquiry_item` | 確認母照會已結案；歷史問答留存 | 不複製內容，以核保案件關聯追溯 |
 
-每一筆真正複製或建立索引的來源資料，都必須寫入 `new_contract.policy_materialization_map`。其來源及目標唯一鍵是批次重跑控制，不得只依 application 狀態判斷。
+每一筆真正複製或建立索引的來源資料，都必須寫入 `main.policy_materialization_map`。其來源及目標唯一鍵是批次重跑控制，不得只依 application 狀態判斷。
 
 ## 單件承保交易順序
 

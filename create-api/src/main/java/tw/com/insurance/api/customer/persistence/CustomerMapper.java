@@ -24,11 +24,9 @@ public interface CustomerMapper {
 	int insertContact(@Param("id") String id, @Param("customerId") String customerId, @Param("type") String type,
 			@Param("ciphertext") byte[] ciphertext, @Param("hash") String hash, @Param("masked") String masked);
 
-	int insertAddress(@Param("id") String id, @Param("customerId") String customerId,
-			@Param("postalCode") String postalCode, @Param("ciphertext") byte[] ciphertext,
-			@Param("masked") String masked);
-
-	int insertNameHistory(@Param("id") String id, @Param("customerId") String customerId, @Param("name") String name);
+	int insertAddress(@Param("id") String id, @Param("customerId") String customerId, @Param("type") String type,
+			@Param("region") String region, @Param("postalCode") String postalCode,
+			@Param("ciphertext") byte[] ciphertext, @Param("masked") String masked);
 
 	int insertKyc(@Param("id") String id, @Param("customerId") String customerId,
 			@Param("occupation") String occupation, @Param("funds") String funds, @Param("purpose") String purpose);
@@ -42,4 +40,23 @@ public interface CustomerMapper {
 	List<Map<String, Object>> findCustomerPage(@Param("query") String query, @Param("offset") int offset,
 			@Param("pageSize") int pageSize, @Param("sortField") String sortField,
 			@Param("sortDirection") String sortDirection);
+	List<Map<String, Object>> findCustomerCursor(@Param("query") String query, @Param("lastId") String lastId,
+			@Param("limit") int limit, @Param("sortDirection") String sortDirection);
+	Map<String, Object> findCustomerEditMaster(@Param("customerId") String customerId);
+	Map<String, Object> lockCustomer(@Param("customerId") String customerId);
+	List<Map<String, Object>> findActiveContacts(@Param("customerId") String customerId);
+	List<Map<String, Object>> findActiveAddresses(@Param("customerId") String customerId);
+	int updateNaturalPerson(@Param("customerId") String customerId, @Param("expectedVersion") long expectedVersion,
+			@Param("name") String name, @Param("gender") String gender, @Param("birthDate") LocalDate birthDate,
+			@Param("nationality") String nationality, @Param("residency") String residency,
+			@Param("reviewerId") String reviewerId);
+	int closeContacts(@Param("customerId") String customerId);
+	int closeAddresses(@Param("customerId") String customerId);
+	int updateKyc(@Param("customerId") String customerId, @Param("occupation") String occupation,
+			@Param("funds") String funds, @Param("purpose") String purpose);
+	int deactivateCustomer(@Param("customerId") String customerId, @Param("expectedVersion") long expectedVersion,
+			@Param("reviewerId") String reviewerId);
+	int insertUpdateAudit(@Param("id") String id, @Param("customerId") String customerId,
+			@Param("operatorId") String operatorId, @Param("requestId") String requestId,
+			@Param("operationType") String operationType);
 }

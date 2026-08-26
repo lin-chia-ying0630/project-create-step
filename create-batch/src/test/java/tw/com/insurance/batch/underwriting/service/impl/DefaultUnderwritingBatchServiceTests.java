@@ -11,6 +11,11 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import tw.com.insurance.batch.underwriting.persistence.UnderwritingBatchMapper;
+import tw.com.insurance.batch.underwriting.validation.ApplicationReadyValidationRule;
+import tw.com.insurance.batch.underwriting.validation.BasicPolicyValidator;
+import tw.com.insurance.batch.underwriting.validation.InitialPremiumValidationRule;
+import tw.com.insurance.batch.underwriting.validation.PolicyNumberValidationRule;
+import tw.com.insurance.batch.underwriting.validation.UnderwritingValidationPipeline;
 
 class DefaultUnderwritingBatchServiceTests {
 	@Test
@@ -19,7 +24,7 @@ class DefaultUnderwritingBatchServiceTests {
 		LocalDate executionDate = LocalDate.of(2026, 8, 10);
 		when(mapper.findClaimedCandidates(anyString())).thenReturn(List.of());
 
-		new DefaultUnderwritingBatchService(mapper).execute(executionDate, "SCHEDULED");
+		new DefaultUnderwritingBatchService(mapper, validationPipeline()).execute(executionDate, "SCHEDULED");
 
 		verify(mapper).claimPendingRequests(anyString(), org.mockito.ArgumentMatchers.eq(executionDate));
 		verify(mapper).completeExecution(anyString(), org.mockito.ArgumentMatchers.eq(0),
@@ -47,7 +52,8 @@ class DefaultUnderwritingBatchServiceTests {
 		candidate.put("policy_no", "TEST-POLICY-001");
 		when(mapper.findClaimedCandidates(anyString())).thenReturn(List.of(candidate));
 
-		new DefaultUnderwritingBatchService(mapper).execute(LocalDate.of(2026, 8, 10), "SCHEDULED");
+		new DefaultUnderwritingBatchService(mapper, validationPipeline()).execute(LocalDate.of(2026, 8, 10),
+				"SCHEDULED");
 
 		verify(mapper).insertPolicyContract(anyString(), org.mockito.ArgumentMatchers.eq("TEST-APPLICATION-001"),
 				anyString(), org.mockito.ArgumentMatchers.eq("TEST-POLICY-001"));
@@ -57,5 +63,12 @@ class DefaultUnderwritingBatchServiceTests {
 		verify(mapper).completeExecution(anyString(), org.mockito.ArgumentMatchers.eq(1),
 				org.mockito.ArgumentMatchers.eq(1), org.mockito.ArgumentMatchers.eq(0),
 				org.mockito.ArgumentMatchers.eq(0), org.mockito.ArgumentMatchers.eq("S"));
+	}
+
+	/** 以正式規則順序組合 Service 測試使用的核保檢核 Pipeline。 */
+	private UnderwritingValidationPipeline validationPipeline() {
+		return new UnderwritingValidationPipeline(List.of(new BasicPolicyValidator(),
+				new ApplicationReadyValidationRule(), new InitialPremiumValidationRule(),
+				new PolicyNumberValidationRule()));
 	}
 }

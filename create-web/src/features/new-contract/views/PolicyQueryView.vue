@@ -4,6 +4,8 @@ import PageNavigator from '../../../shared/components/PageNavigator.vue'
 import QueryListPanels from '../../../shared/components/QueryListPanels.vue'
 import SingleQueryForm from '../../../shared/components/SingleQueryForm.vue'
 import SortableTableHeader from '../../../shared/components/SortableTableHeader.vue'
+import StatusMessage from '../../../shared/components/StatusMessage.vue'
+import { createEmptyPageResult } from '../../../shared/utils/pagination'
 import { applicationEntryApi } from '../api/applicationEntryApi'
 import type { ApplicationQueryPage, ApplicationQueryResult } from '../types/applicationEntry'
 
@@ -13,13 +15,7 @@ const query = ref(''),
   error = ref<string | null>(null),
   activePage = ref(0)
 const detailDialog = ref<HTMLDialogElement | null>(null)
-const queryPage = ref<ApplicationQueryPage>({
-  items: [],
-  totalItems: 0,
-  page: 1,
-  pageSize: 10,
-  totalPages: 0,
-})
+const queryPage = ref<ApplicationQueryPage>(createEmptyPageResult())
 const appliedQuery = ref('')
 const sortField = ref('applicationNo')
 const sortDirection = ref<'asc' | 'desc'>('asc')
@@ -527,7 +523,7 @@ onMounted(() => loadPolicies(1))
         <PageNavigator v-model="activePage" :total="pages.length" />
       </article>
     </dialog>
-    <p v-if="error" class="status-message error">{{ error }}</p>
+    <StatusMessage :message="error" type="error" />
   </section>
 </template>
 

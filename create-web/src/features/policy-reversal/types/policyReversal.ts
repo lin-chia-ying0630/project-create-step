@@ -1,3 +1,5 @@
+import type { PageResult } from '../../../shared/types/common'
+
 /** 承保撤回 feature 的 transport contract。 */
 export interface PolicyReversalPreview {
   policyNo: string
@@ -49,10 +51,4 @@ export interface PolicyReversalSummary {
   reviewerId: string | null
   reviewedAt: string | null
 }
-export interface PolicyReversalPage {
-  items: PolicyReversalSummary[]
-  totalItems: number
-  page: number
-  pageSize: number
-  totalPages: number
-}
+export type PolicyReversalPage = PageResult<PolicyReversalSummary>

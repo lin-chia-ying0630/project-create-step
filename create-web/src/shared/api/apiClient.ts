@@ -43,3 +43,17 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export function get<T>(path: string, init?: RequestInit): Promise<T> {
   return request<T>(path, init)
 }
+
+/** 統一 JSON request 的 Content-Type、序列化與額外追蹤 header。 */
+export function jsonRequest<T>(
+  path: string,
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  body: unknown,
+  headers: Record<string, string> = {},
+): Promise<T> {
+  return request<T>(path, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  })
+}

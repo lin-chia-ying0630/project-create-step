@@ -4,6 +4,8 @@ import PageNavigator from '../../../shared/components/PageNavigator.vue'
 import QueryListPanels from '../../../shared/components/QueryListPanels.vue'
 import SingleQueryForm from '../../../shared/components/SingleQueryForm.vue'
 import SortableTableHeader from '../../../shared/components/SortableTableHeader.vue'
+import StatusMessage from '../../../shared/components/StatusMessage.vue'
+import { createEmptyPageResult } from '../../../shared/utils/pagination'
 import { underwritingReviewApi } from '../api/underwritingReviewApi'
 import type {
   UnderwritingOutcomeOption,
@@ -12,13 +14,7 @@ import type {
   UnderwritingReviewSummary,
 } from '../types/underwritingReview'
 
-const reviewPage = ref<UnderwritingReviewPage>({
-  items: [],
-  totalItems: 0,
-  page: 1,
-  pageSize: 10,
-  totalPages: 0,
-})
+const reviewPage = ref<UnderwritingReviewPage>(createEmptyPageResult<UnderwritingReviewSummary>())
 const preview = ref<UnderwritingReviewPreview | null>(null)
 const outcomes = ref<UnderwritingOutcomeOption[]>([])
 const decisionCode = ref('')
@@ -282,8 +278,8 @@ onMounted(async () => {
       </template>
     </QueryListPanels>
 
-    <p v-if="message" class="status-message success section-gap">{{ message }}</p>
-    <p v-if="error" class="status-message error section-gap">{{ error }}</p>
+    <StatusMessage class="section-gap" :message="message" type="success" />
+    <StatusMessage class="section-gap" :message="error" type="error" />
 
     <dialog
       ref="reviewDialog"

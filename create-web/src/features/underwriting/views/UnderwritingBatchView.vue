@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import QueryListPanels from '../../../shared/components/QueryListPanels.vue'
+import StatusMessage from '../../../shared/components/StatusMessage.vue'
 import { underwritingBatchApi } from '../api/underwritingBatchApi'
 import type { UnderwritingBatchExecutionSummary } from '../types/underwritingBatch'
 
@@ -108,16 +109,7 @@ onMounted(refresh)
         </div>
       </template>
     </QueryListPanels>
-    <p v-if="message" class="success">{{ message }}</p>
-    <p v-if="error" class="error">{{ error }}</p>
+    <StatusMessage :message="message" type="success" />
+    <StatusMessage :message="error" type="error" />
   </section>
 </template>
-
-<style scoped>
-.error {
-  color: #b42318;
-}
-.success {
-  color: #087443;
-}
-</style>

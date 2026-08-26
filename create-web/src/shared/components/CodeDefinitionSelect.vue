@@ -9,9 +9,17 @@ withDefaults(
     options: CodeDefinitionOption[]
     required?: boolean
     disabled?: boolean
+    loading?: boolean
     placeholder?: string
+    emptyPlaceholder?: string
   }>(),
-  { required: false, disabled: false, placeholder: '請選擇' },
+  {
+    required: false,
+    disabled: false,
+    loading: false,
+    placeholder: '請選擇',
+    emptyPlaceholder: '目前沒有可用選項',
+  },
 )
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
@@ -24,8 +32,17 @@ function updateValue(event: Event) {
 
 <template>
   <FormField :label="label" :required="required">
-    <select :value="modelValue" :required="required" :disabled="disabled" @change="updateValue">
-      <option v-if="!modelValue" value="" disabled>{{ placeholder }}</option>
+    <select
+      :value="modelValue"
+      :required="required"
+      :disabled="disabled || loading || options.length === 0"
+      :aria-busy="loading"
+      @change="updateValue"
+    >
+      <option v-if="options.length === 0" value="" disabled>
+        {{ loading ? '選項載入中…' : emptyPlaceholder }}
+      </option>
+      <option v-else-if="!modelValue" value="" disabled>{{ placeholder }}</option>
       <option v-for="option in options" :key="option.code" :value="option.code">
         {{ option.code }}｜{{ option.description }}
       </option>

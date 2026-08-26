@@ -48,6 +48,22 @@ class SkillPortabilityTest(unittest.TestCase):
 
         self.assertEqual([], errors)
 
+    def test_source_machine_path_reports_exact_line(self) -> None:
+        """來源機器絕對路徑必須指出實際檔案與行號。"""
+        with tempfile.TemporaryDirectory() as directory:
+            skills_root = Path(directory) / "skills"
+            skill_dir = skills_root / "example-skill"
+            skill_dir.mkdir(parents=True)
+            (skill_dir / "SKILL.md").write_text(
+                "第一行\n執行 /" + "Users/example/tool.py\n",
+                encoding="utf-8",
+            )
+
+            errors = CHECKER.find_portability_errors(skills_root)
+
+        self.assertEqual(1, len(errors))
+        self.assertIn("SKILL.md:2", errors[0])
+
 
 if __name__ == "__main__":
     unittest.main()

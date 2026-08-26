@@ -1,3 +1,5 @@
+import type { PageResult } from '../../../shared/types/common'
+
 /** 新契約 feature 的 transport contract。 */
 export interface CreateApplicationRequest {
   applicationNo: string
@@ -248,10 +250,4 @@ export interface ApplicationQuerySummary {
   reviewerId: string | null
   reviewedAt: string | null
 }
-export interface ApplicationQueryPage {
-  items: ApplicationQuerySummary[]
-  totalItems: number
-  page: number
-  pageSize: number
-  totalPages: number
-}
+export type ApplicationQueryPage = PageResult<ApplicationQuerySummary>

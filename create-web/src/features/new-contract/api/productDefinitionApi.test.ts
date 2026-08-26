@@ -9,9 +9,7 @@ describe('productDefinitionApi cache', () => {
 
   it('相同有效商品請求只向後端取得一次', async () => {
     const products = [{ productCode: 'P001' }]
-    const fetchMock = vi.fn().mockResolvedValue(
-      Response.json({ success: true, data: products }),
-    )
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ success: true, data: products }))
     vi.stubGlobal('fetch', fetchMock)
 
     await expect(

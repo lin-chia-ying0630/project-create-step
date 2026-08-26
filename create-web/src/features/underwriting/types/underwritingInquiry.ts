@@ -1,3 +1,5 @@
+import type { PageResult } from '../../../shared/types/common'
+
 /** 核保照會 feature 的 transport contract。 */
 export interface InquiryItem {
   ruleCode: string
@@ -57,10 +59,4 @@ export interface InquirySummary {
   reviewerId: string | null
   reviewedAt: string | null
 }
-export interface InquiryPage {
-  items: InquirySummary[]
-  totalItems: number
-  page: number
-  pageSize: number
-  totalPages: number
-}
+export type InquiryPage = PageResult<InquirySummary>

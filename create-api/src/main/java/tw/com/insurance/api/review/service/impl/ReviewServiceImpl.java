@@ -1,9 +1,5 @@
 package tw.com.insurance.api.review.service.impl;
 
-import static tw.com.insurance.api.newcontract.dto.NewContractDtos.PolicyReversalRequest;
-import static tw.com.insurance.api.newcontract.dto.NewContractDtos.RemittanceSlipRequest;
-import static tw.com.insurance.api.newcontract.dto.NewContractDtos.UnderwritingBatchRequest;
-import static tw.com.insurance.api.newcontract.dto.NewContractDtos.UnderwritingDecisionRequest;
 import static tw.com.insurance.api.review.dto.ReviewDtos.ReviewDecisionRequest;
 import static tw.com.insurance.api.review.dto.ReviewDtos.ReviewDetail;
 import static tw.com.insurance.api.review.dto.ReviewDtos.ReviewPageResult;
@@ -18,6 +14,7 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -30,35 +27,36 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tw.com.insurance.api.common.BusinessException;
+import tw.com.insurance.api.common.util.CursorPageRequest;
 import tw.com.insurance.api.common.util.PageSortRequest;
-import tw.com.insurance.api.customer.dto.CustomerDtos.CreateCustomerRequest;
-import tw.com.insurance.api.customer.service.CustomerService;
-import tw.com.insurance.api.newcontract.dto.NewContractDtos.CreateApplicationRequest;
-import tw.com.insurance.api.newcontract.service.NewContractService;
+import tw.com.insurance.api.newcontract.codedefinition.dto.CodeDefinitionDto;
+import tw.com.insurance.api.newcontract.codedefinition.service.CodeDefinitionService;
+import tw.com.insurance.api.review.service.handler.ReviewOperationHandlerRegistry;
 import tw.com.insurance.api.review.domain.ReviewErrorCode;
 import tw.com.insurance.api.review.domain.ReviewDecisionPolicy;
 import tw.com.insurance.api.review.domain.ReviewOperationType;
 import tw.com.insurance.api.review.domain.ReviewStatus;
 import tw.com.insurance.api.review.persistence.ReviewMapper;
 import tw.com.insurance.api.review.service.ReviewService;
+import tw.com.insurance.api.metadata.domain.SqlFieldName;
 
 /** 以單一交易協調待審鎖、覆核決行、正式異動與成功稽核。 */
 @Service
 public class ReviewServiceImpl implements ReviewService {
 	private static final ReviewOperationOption ALL_OPERATIONS = new ReviewOperationOption("", "全部覆核");
 	private final ReviewMapper mapper;
-	private final CustomerService customerService;
-	private final NewContractService newContractService;
+	private final ReviewOperationHandlerRegistry operationHandlers;
 	private final ObjectMapper objectMapper;
+	private final CodeDefinitionService codeDefinitionService;
 	private final byte[] encryptionKey;
 
-	public ReviewServiceImpl(ReviewMapper mapper, CustomerService customerService,
-			NewContractService newContractService, ObjectMapper objectMapper,
+	public ReviewServiceImpl(ReviewMapper mapper, ReviewOperationHandlerRegistry operationHandlers,
+			ObjectMapper objectMapper, CodeDefinitionService codeDefinitionService,
 			@Value("${app.pii-encryption-key}") String keyText) {
 		this.mapper = mapper;
-		this.customerService = customerService;
-		this.newContractService = newContractService;
+		this.operationHandlers = operationHandlers;
 		this.objectMapper = objectMapper;
+		this.codeDefinitionService = codeDefinitionService;
 		this.encryptionKey = sha256(keyText);
 	}
 
@@ -84,7 +82,7 @@ public class ReviewServiceImpl implements ReviewService {
 	@Override
 	@Transactional(readOnly = true)
 	public ReviewPageResult findPage(String status, int page, int pageSize, String sort, String query,
-			String operationType) {
+			String operationType, String cursor) {
 		String statusCode;
 		try {
 			statusCode = ReviewStatus.fromCode(status).code();
@@ -95,14 +93,47 @@ public class ReviewServiceImpl implements ReviewService {
 				Set.of("reviewId", "operationType", "businessKey"), "reviewId");
 		String exactQuery = query == null || query.isBlank() ? null : query.trim();
 		String operationTypeCode = normalizeOperationType(operationType);
+		if (cursor != null)
+			return findCursorPage(statusCode, pageSize, sort, exactQuery, operationTypeCode, cursor);
 		long total = mapper.countByStatus(statusCode, exactQuery, operationTypeCode);
 		if (total == 0) {
-			return new ReviewPageResult(List.of(), 0, pageQuery.page(), pageQuery.pageSize(), 0);
+			return new ReviewPageResult(List.of(), 0, pageQuery.page(), pageQuery.pageSize(), 0, null, false);
 		}
-		List<ReviewSummary> items = mapper.findPage(statusCode, pageQuery.offset(), pageQuery.pageSize(),
-				pageQuery.sortField(), pageQuery.sortDirection(), exactQuery, operationTypeCode).stream()
-				.map(this::toSummary).toList();
-		return new ReviewPageResult(items, total, pageQuery.page(), pageQuery.pageSize(), pageQuery.totalPages(total));
+		List<ReviewSummary> items = mapper
+				.findPage(statusCode, pageQuery.offset(), pageQuery.pageSize(), pageQuery.sortField(),
+						pageQuery.sortDirection(), exactQuery, operationTypeCode)
+				.stream().map(this::toSummary).toList();
+		int totalPages = pageQuery.totalPages(total);
+		return new ReviewPageResult(items, total, pageQuery.page(), pageQuery.pageSize(), totalPages, null,
+				pageQuery.page() < totalPages);
+	}
+
+	/** 以 review_id keyset 查詢 cursor 頁，cursor 同時綁定狀態、查詢值及功能分類。 */
+	private ReviewPageResult findCursorPage(String status, int pageSize, String sort, String query,
+			String operationType, String cursor) {
+		String filterMaterial = cursorFilter(status, query, operationType);
+		CursorPageRequest cursorQuery = CursorPageRequest.of(cursor, pageSize, sort, "reviewId", filterMaterial);
+		long total = mapper.countByStatus(status, query, operationType);
+		if (total == 0)
+			return new ReviewPageResult(List.of(), 0, cursorQuery.page(), cursorQuery.pageSize(), 0, null, false);
+		List<Map<String, Object>> rows = mapper.findCursor(status, cursorQuery.lastId(), cursorQuery.pageSize() + 1,
+				cursorQuery.sortDirection(), query, operationType);
+		boolean hasNext = rows.size() > cursorQuery.pageSize();
+		List<ReviewSummary> items = rows.stream().limit(cursorQuery.pageSize()).map(this::toSummary).toList();
+		String nextCursor = hasNext
+				? cursorQuery.nextCursor(items.get(items.size() - 1).reviewId())
+				: null;
+		int totalPages = (int) Math.ceil((double) total / cursorQuery.pageSize());
+		return new ReviewPageResult(items, total, cursorQuery.page(), cursorQuery.pageSize(), totalPages, nextCursor,
+				hasNext);
+	}
+
+	/** 以長度前綴建立無歧義條件材料，原始值只供記憶體內雜湊，不寫入 cursor。 */
+	private static String cursorFilter(String status, String query, String operationType) {
+		String normalizedQuery = query == null ? "" : query;
+		String normalizedOperation = operationType == null ? "" : operationType;
+		return status.length() + ":" + status + normalizedQuery.length() + ":" + normalizedQuery
+				+ normalizedOperation.length() + ":" + normalizedOperation;
 	}
 
 	/** 由後端領域 enum 產生英文代碼與繁中名稱，供前端以單一資料字典呈現。 */
@@ -110,10 +141,8 @@ public class ReviewServiceImpl implements ReviewService {
 	public List<ReviewOperationOption> findOperationOptions() {
 		List<ReviewOperationOption> options = new java.util.ArrayList<>();
 		options.add(ALL_OPERATIONS);
-		Arrays.stream(ReviewOperationType.values())
-				.filter(type -> type != ReviewOperationType.POLICY_NUMBER_RESERVE)
-				.map(type -> new ReviewOperationOption(type.name(), type.description()))
-				.forEach(options::add);
+		Arrays.stream(ReviewOperationType.values()).filter(type -> type != ReviewOperationType.POLICY_NUMBER_RESERVE)
+				.map(type -> new ReviewOperationOption(type.name(), type.description())).forEach(options::add);
 		return List.copyOf(options);
 	}
 
@@ -180,25 +209,10 @@ public class ReviewServiceImpl implements ReviewService {
 		return row;
 	}
 
-	/** 依固定 operation type 將核准案件派送至既有業務 use case。 */
+	/** 依固定 operation type 將核准案件交由唯一 handler 派送至既有業務 use case。 */
 	private JsonNode execute(ReviewOperationType operationType, byte[] payload, String reviewerId, String requestId) {
 		try {
-			Object result = switch (operationType) {
-				case CUSTOMER_CREATE -> customerService
-						.create(objectMapper.readValue(payload, CreateCustomerRequest.class), requestId, reviewerId);
-				case APPLICATION_CREATE -> newContractService
-						.createApplication(objectMapper.readValue(payload, CreateApplicationRequest.class));
-				case POLICY_NUMBER_RESERVE -> newContractService
-						.reservePolicyNumber(objectMapper.readTree(payload).path("applicationNo").asText());
-				case POLICY_REVERSAL -> newContractService
-						.reverse(objectMapper.readValue(payload, PolicyReversalRequest.class), requestId, reviewerId);
-				case UNDERWRITING_BATCH_ENQUEUE ->
-					newContractService.enqueue(objectMapper.readValue(payload, UnderwritingBatchRequest.class));
-				case UNDERWRITING_DECISION -> newContractService.decideUnderwriting(
-						objectMapper.readValue(payload, UnderwritingDecisionRequest.class), reviewerId);
-				case INITIAL_PREMIUM_MATCH ->
-					newContractService.matchPremium(objectMapper.readValue(payload, RemittanceSlipRequest.class));
-			};
+			Object result = operationHandlers.execute(operationType, payload, reviewerId, requestId);
 			return objectMapper.valueToTree(result);
 		} catch (BusinessException exception) {
 			throw exception;
@@ -218,10 +232,54 @@ public class ReviewServiceImpl implements ReviewService {
 	/** 將 persistence row 轉為覆核明細，payload 僅在此解密。 */
 	private ReviewDetail toDetail(Map<String, Object> row) {
 		ReviewOperationType type = ReviewOperationType.valueOf(text(row, "operation_type"));
+		JsonNode payload = readTree(decrypt((byte[]) row.get("payload_ciphertext")));
 		return new ReviewDetail(text(row, "review_id"), type.name(), type.description(), text(row, "business_key"),
 				text(row, "review_status"), text(row, "maker_id"), localDateTime(row.get("submitted_at")),
-				text(row, "reviewer_id"), text(row, "review_comment"), localDateTime(row.get("reviewed_at")),
-				readTree(decrypt((byte[]) row.get("payload_ciphertext"))), readTreeNullable(row.get("result_content")));
+				text(row, "reviewer_id"), text(row, "review_comment"), localDateTime(row.get("reviewed_at")), payload,
+				fieldLabels(payload), fieldValueLabels(payload), readTreeNullable(row.get("result_content")));
+	}
+
+	/** 只回傳覆核內容實際使用的設定代碼中文，避免前端另建代碼翻譯。 */
+	private Map<String, Map<String, String>> fieldValueLabels(JsonNode payload) {
+		if (!containsField(payload, "identityTypeCode"))
+			return Map.of();
+		Map<String, String> identityTypes = new LinkedHashMap<>();
+		for (CodeDefinitionDto option : codeDefinitionService.findActiveOptions("customer-master",
+				"identity_type_code"))
+			identityTypes.put(option.code(), option.description());
+		return identityTypes.isEmpty() ? Map.of() : Map.of("identityTypeCode", Map.copyOf(identityTypes));
+	}
+
+	/** 遞迴判斷 before／after 快照是否包含指定欄位。 */
+	private static boolean containsField(JsonNode node, String fieldName) {
+		if (!node.isObject())
+			return false;
+		if (node.has(fieldName))
+			return true;
+		var fields = node.fields();
+		while (fields.hasNext()) {
+			if (containsField(fields.next().getValue(), fieldName))
+				return true;
+		}
+		return false;
+	}
+
+	/** 只回傳本次 payload 實際使用的 enum 中文欄位名稱，避免把完整字典重複塞入覆核明細。 */
+	private static Map<String, String> fieldLabels(JsonNode payload) {
+		Map<String, String> labels = new LinkedHashMap<>();
+		collectFieldLabels(payload, labels);
+		return labels;
+	}
+
+	/** 遞迴收集修改快照中的巢狀欄位，before／after 仍共用同一份 SQL enum 中文名稱。 */
+	private static void collectFieldLabels(JsonNode node, Map<String, String> labels) {
+		if (!node.isObject())
+			return;
+		node.fields().forEachRemaining(field -> {
+			SqlFieldName.findDescriptionByApiField(field.getKey())
+					.ifPresent(description -> labels.putIfAbsent(field.getKey(), description));
+			collectFieldLabels(field.getValue(), labels);
+		});
 	}
 
 	private byte[] writeBytes(Object value) {

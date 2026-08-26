@@ -31,3 +31,12 @@
 ## 大量資料
 
 需要 cursor pagination、匯出或放寬上限時，另行定義權限、穩定排序鍵、next cursor、逾時與資源限制；不得只提高 `pageSize`。
+
+## Cursor 相容契約
+
+- 既有列表若已公開 page 分頁，cursor 以選用參數擴充：省略 `cursor` 時維持既有 `page` 行為，明確傳入空字串才代表 cursor 第一頁。
+- cursor 模式使用穩定且唯一的排序鍵，Mapper 以 keyset 條件查詢 `pageSize + 1` 筆判斷 `hasNext`，不得再使用 OFFSET。
+- cursor token 必須綁定頁次、`pageSize`、排序方向與查詢條件摘要；不得在 token 放入客戶 ID 查詢字串、證件號碼或其他可還原的敏感條件。
+- 後續請求的查詢條件、筆數或排序與 token 不一致時回傳 HTTP 400，不得靜默改用第一頁。
+- 相容型 `PageResult<T>` 可增列 `nextCursor` 與 `hasNext`；既有 `items`、`totalItems`、`page`、`pageSize`、`totalPages` 不得移除。
+- 只有現有主鍵或索引可支援所選 keyset 排序時，才可不新增 migration；擴充其他排序鍵前先以查詢計畫確認並建立所需複合索引。

@@ -1,0 +1,35 @@
+{
+  "customer.customer_address.address_region_code": {
+    "aliases": {
+      "registeredAddressRegionCode": "戶籍地址地區",
+      "companyAddressRegionCode": "公司地址地區"
+    }
+  },
+  "customer.customer_address.postal_code": {
+    "aliases": {
+      "registeredPostalCode": "戶籍地址郵遞區號",
+      "companyPostalCode": "公司地址郵遞區號"
+    }
+  },
+  "customer.customer_address.address_ciphertext": {
+    "aliases": {
+      "registeredAddress": "戶籍地址",
+      "contactAddress": "通訊地址",
+      "companyAddress": "公司地址"
+    }
+  },
+  "customer.customer_contact.contact_value_ciphertext": {
+    "aliases": {
+      "registeredPhone": "戶籍電話",
+      "contactPhone": "通訊電話",
+      "companyPhone": "公司電話",
+      "mobilePhone": "手機",
+      "email": "電子郵件"
+    }
+  },
+  "customer.customer_identity_document.identity_no_ciphertext": {
+    "aliases": {
+      "identityNo": "證件號碼"
+    }
+  }
+}

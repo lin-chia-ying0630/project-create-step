@@ -1,4 +1,4 @@
-import { get, request } from '../../../shared/api/apiClient'
+import { get, jsonRequest } from '../../../shared/api/apiClient'
 import type {
   PolicyReversalPage,
   PolicyReversalPreview,
@@ -15,10 +15,8 @@ export const policyReversalApi = {
     return get(`/api/v1/new-contract/policy-reversals/${encodeURIComponent(policyNo)}/preview`)
   },
   execute(command: PolicyReversalRequest, idempotencyKey: string): Promise<ReviewSubmissionResult> {
-    return request('/api/v1/new-contract/policy-reversals', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
-      body: JSON.stringify(command),
+    return jsonRequest('/api/v1/new-contract/policy-reversals', 'POST', command, {
+      'Idempotency-Key': idempotencyKey,
     })
   },
 }

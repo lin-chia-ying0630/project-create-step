@@ -60,6 +60,23 @@
      <choose><when test="sortDirection == 'desc'">DESC</when><otherwise>ASC</otherwise></choose>,review_id ASC
      LIMIT #{pageSize} OFFSET #{offset}
   </select>
+  <!-- Cursor 僅以唯一 review_id 做 keyset pagination，並沿用與 count 完全相同的篩選條件。 -->
+  <select id="findCursor" resultType="map">
+    SELECT review_id, operation_type, business_key, review_status, maker_id, submitted_at,
+           reviewer_id, reviewed_at
+      FROM new_contract.business_review_case b
+     WHERE <include refid="reviewQueryFilter"/>
+    <if test="lastId != null and lastId != ''">
+      AND
+      <choose>
+        <when test="sortDirection == 'desc'">b.review_id &lt; #{lastId}</when>
+        <otherwise>b.review_id &gt; #{lastId}</otherwise>
+      </choose>
+    </if>
+     ORDER BY b.review_id
+     <choose><when test="sortDirection == 'desc'">DESC</when><otherwise>ASC</otherwise></choose>
+     LIMIT #{limit}
+  </select>
   <select id="countByStatus" resultType="long">
     SELECT COUNT(*)
       FROM new_contract.business_review_case b

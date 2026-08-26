@@ -17,7 +17,7 @@
 - 已確認適用地區、第一條垂直流程、角色、資料分類與正式業務來源。
 - 已盤點實際 module、Java package root、前端目錄、schema、migration owner、OpenAPI、建置工具及測試框架。
 - 靜態 OpenAPI YAML、schema migration、DTO、TypeScript type 與 UI metadata 已逐欄對齊。
-- API 統一使用 `ResponseBodyDto<T>`：`success,message,errorCode,errorMessage,data`。
+- API 統一使用 `ResponseBodyDto<T>`：`success,successCode,message,errorCode,errorMessage,data`；固定成功代碼與訊息由共用 enum 提供。
 - 分頁統一使用 `page,pageSize,totalItems,totalPages`。
 - 正式異動與成功稽核同一交易；失敗／資安事件與正式業務稽核分離。
 - 待審防重有 DB 唯一鍵與併發整合測試；保全受理中正式代碼為小寫 `p`。

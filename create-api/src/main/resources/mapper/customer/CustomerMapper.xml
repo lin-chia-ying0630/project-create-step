@@ -27,13 +27,9 @@
   </insert>
   <insert id="insertAddress">
     INSERT INTO customer.customer_address
-          (address_id,customer_id,address_type_code,postal_code,address_ciphertext,address_masked,effective_from)
-          VALUES (#{id},#{customerId},'CONTACT',#{postalCode},#{ciphertext},#{masked},CURRENT_DATE)
-  </insert>
-  <insert id="insertNameHistory">
-    INSERT INTO customer.customer_name_history
-          (name_history_id,customer_id,customer_name,effective_from,change_reason_code)
-          VALUES (#{id},#{customerId},#{name},CURRENT_DATE,'INITIAL_CREATE')
+          (address_id,customer_id,address_type_code,address_region_code,postal_code,address_ciphertext,
+           address_masked,effective_from)
+          VALUES (#{id},#{customerId},#{type},#{region},#{postalCode},#{ciphertext},#{masked},CURRENT_DATE)
   </insert>
   <insert id="insertKyc">
     INSERT INTO customer.customer_kyc_profile
@@ -74,4 +70,90 @@
      <choose><when test="sortDirection == 'desc'">DESC</when><otherwise>ASC</otherwise></choose>,customer_id ASC
      LIMIT #{pageSize} OFFSET #{offset}
   </select>
+  <!-- Cursor 僅以唯一 customer_id 做 keyset pagination，避免非唯一排序造成漏列或重複。 -->
+  <select id="findCustomerCursor" resultType="map">
+    SELECT customer_id,customer_type_code,customer_name,nationality_code,record_status,
+           created_by,created_at,updated_by,updated_at,reviewer_id,reviewed_at
+      FROM customer.customer_master
+    <where>
+      <if test="query != null and query != ''">(customer_id=#{query} OR customer_name=#{query})</if>
+      <if test="lastId != null and lastId != ''">
+        <if test="query != null and query != ''">AND</if>
+        <choose>
+          <when test="sortDirection == 'desc'">customer_id &lt; #{lastId}</when>
+          <otherwise>customer_id &gt; #{lastId}</otherwise>
+        </choose>
+      </if>
+    </where>
+     ORDER BY customer_id
+     <choose><when test="sortDirection == 'desc'">DESC</when><otherwise>ASC</otherwise></choose>
+     LIMIT #{limit}
+  </select>
+  <select id="findCustomerEditMaster" resultType="map">
+    SELECT cm.customer_id,cm.customer_type_code,cm.customer_name,cm.gender_code,cm.birth_date,
+           cm.nationality_code,cm.residency_country_code,cm.record_version,
+           cid.identity_type_code,cid.identity_no_ciphertext,
+           ckp.occupation_code,ckp.source_of_funds_code,ckp.insurance_purpose_code,
+           op.establishment_date,op.responsible_person_name,op.industry_code,op.organization_type_code,
+           (SELECT cc.consent_version FROM customer.customer_consent cc
+             WHERE cc.customer_id=cm.customer_id AND cc.consent_status='GRANTED'
+             ORDER BY cc.consented_at DESC LIMIT 1) AS consent_version
+      FROM customer.customer_master cm
+      JOIN customer.customer_identity_document cid ON cid.customer_id=cm.customer_id AND cid.is_primary=TRUE
+      JOIN customer.customer_kyc_profile ckp ON ckp.customer_id=cm.customer_id
+      LEFT JOIN customer.organization_profile op ON op.customer_id=cm.customer_id
+     WHERE cm.customer_id=#{customerId}
+  </select>
+  <select id="lockCustomer" resultType="map">
+    SELECT cm.customer_id,cm.customer_type_code,cm.customer_name,cm.record_status,cm.record_version,
+           cid.identity_type_code,cid.identity_no_hash
+      FROM customer.customer_master cm
+      JOIN customer.customer_identity_document cid ON cid.customer_id=cm.customer_id AND cid.is_primary=TRUE
+     WHERE cm.customer_id=#{customerId}
+     FOR UPDATE
+  </select>
+  <select id="findActiveContacts" resultType="map">
+    SELECT contact_type_code,contact_value_ciphertext
+      FROM customer.customer_contact
+     WHERE customer_id=#{customerId} AND effective_to IS NULL
+  </select>
+  <select id="findActiveAddresses" resultType="map">
+    SELECT address_type_code,address_region_code,postal_code,address_ciphertext
+      FROM customer.customer_address
+     WHERE customer_id=#{customerId} AND effective_to IS NULL
+  </select>
+  <update id="updateNaturalPerson">
+    UPDATE customer.customer_master
+       SET customer_name=#{name},gender_code=#{gender},birth_date=#{birthDate},nationality_code=#{nationality},
+           residency_country_code=#{residency},record_version=record_version+1,updated_by=#{reviewerId},
+           updated_at=CURRENT_TIMESTAMP(6),reviewer_id=#{reviewerId},reviewed_at=CURRENT_TIMESTAMP(6)
+     WHERE customer_id=#{customerId} AND customer_type_code='1' AND record_version=#{expectedVersion}
+  </update>
+  <update id="closeContacts">
+    UPDATE customer.customer_contact SET effective_to=CURRENT_DATE
+     WHERE customer_id=#{customerId} AND effective_to IS NULL
+  </update>
+  <update id="closeAddresses">
+    UPDATE customer.customer_address SET effective_to=CURRENT_DATE
+     WHERE customer_id=#{customerId} AND effective_to IS NULL
+  </update>
+  <update id="updateKyc">
+    UPDATE customer.customer_kyc_profile
+       SET occupation_code=#{occupation},source_of_funds_code=#{funds},insurance_purpose_code=#{purpose},
+           reviewed_at=CURRENT_TIMESTAMP(6)
+     WHERE customer_id=#{customerId}
+  </update>
+  <update id="deactivateCustomer">
+    UPDATE customer.customer_master
+       SET record_status='INACTIVE',record_version=record_version+1,
+           updated_by=#{reviewerId},updated_at=CURRENT_TIMESTAMP(6),
+           reviewer_id=#{reviewerId},reviewed_at=CURRENT_TIMESTAMP(6)
+     WHERE customer_id=#{customerId} AND record_status='ACTIVE' AND record_version=#{expectedVersion}
+  </update>
+  <insert id="insertUpdateAudit">
+    INSERT INTO customer.customer_audit_event
+          (audit_event_id,customer_id,operation_type,operator_id,request_id,changed_fields,occurred_at)
+          VALUES (#{id},#{customerId},#{operationType},#{operatorId},#{requestId},
+                  JSON_ARRAY('CUSTOMER_CORE','CONTACT','ADDRESS','KYC'),CURRENT_TIMESTAMP(6))
+  </insert>
 </mapper>

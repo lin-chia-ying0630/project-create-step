@@ -21,7 +21,12 @@ for source in root.rglob("*"):
             warnings.append(f"Java wildcard import：{relative}")
         if re.search(r"@Autowired\s+(?:private|protected|public)", text):
             errors.append(f"禁止 field injection：{relative}")
-        if re.search(r"@(Select|Insert|Update|Delete)\b|\b(SELECT|INSERT|UPDATE|DELETE)\b", text, re.I):
+        sql_in_java = re.compile(
+            r"@(Select|Insert|Update|Delete)\b|\b(?:SELECT\s+.+?\s+FROM|INSERT\s+INTO|"
+            r"UPDATE\s+[A-Za-z0-9_.]+\s+SET|DELETE\s+FROM)\b",
+            re.I | re.S,
+        )
+        if sql_in_java.search(text):
             errors.append(f"Java 不得含 SQL：{relative}")
         if "printStackTrace(" in text:
             errors.append(f"禁止 printStackTrace：{relative}")

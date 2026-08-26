@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestParam;
 import tw.com.insurance.api.common.ResponseBodyDto;
+import tw.com.insurance.api.common.ApiSuccessCode;
 import tw.com.insurance.api.inquiry.service.UnderwritingInquiryService;
 
 @Validated
@@ -25,14 +26,14 @@ public class UnderwritingInquiryController {
 	ResponseBodyDto<InquiryPage> findPage(@RequestParam(defaultValue = "1") int page,
 			@RequestParam(defaultValue = "10") int pageSize,
 			@RequestParam(defaultValue = "inquiryNo,asc") String sort) {
-		return ResponseBodyDto.success("核保照會單清單查詢成功", service.findPage(page, pageSize, sort));
+		return ResponseBodyDto.success(ApiSuccessCode.INQUIRIES_QUERIED, service.findPage(page, pageSize, sort));
 	}
 	@GetMapping("/{query}")
 	ResponseBodyDto<InquiryDetail> find(@PathVariable @NotBlank String query) {
-		return ResponseBodyDto.success("核保照會單查詢成功", service.find(query));
+		return ResponseBodyDto.success(ApiSuccessCode.INQUIRY_QUERIED, service.find(query));
 	}
 	@GetMapping("/{query}/pdf")
 	ResponseBodyDto<InquiryPdfDocument> pdf(@PathVariable @NotBlank String query) {
-		return ResponseBodyDto.success("核保照會單 PDF 產生成功", service.createPdf(query));
+		return ResponseBodyDto.success(ApiSuccessCode.INQUIRY_PDF_CREATED, service.createPdf(query));
 	}
 }
