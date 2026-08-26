@@ -36,11 +36,13 @@ class GenerateSqlFieldNamesTest(unittest.TestCase):
             java_file = Path(directory) / "SqlFieldName.java"
             java_file.write_text(MODULE.render_java(fields), encoding="utf-8")
             parsed = MODULE.parse_java_fields(java_file)
+            generated_source = java_file.read_text(encoding="utf-8")
 
         self.assertEqual(
             [MODULE.field_signature(field) for field in fields],
             [MODULE.field_signature(field) for field in parsed],
         )
+        self.assertIn("public Map<String, String> apiFieldAliases()", generated_source)
 
     def test_rejects_missing_chinese_comment(self):
         rows = [("customer", "customer_master", "customer_id", "customer id")]

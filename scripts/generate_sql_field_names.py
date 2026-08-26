@@ -246,6 +246,15 @@ public enum SqlFieldName {{
 \t\treturn description;
 \t}}
 
+\t/**
+\t * 取得由同一 SQL 欄位衍生的 API 業務欄位與繁中名稱。
+\t *
+\t * @return 不可變的 API 欄位別名與繁中名稱
+\t */
+\tpublic Map<String, String> apiFieldAliases() {{
+\t\treturn apiFieldAliases;
+\t}}
+
 \tpublic static List<SqlFieldName> all() {{
 \t\treturn Arrays.asList(values());
 \t}}
