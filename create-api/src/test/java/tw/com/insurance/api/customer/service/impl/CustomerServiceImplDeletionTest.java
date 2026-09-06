@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import tw.com.insurance.api.common.BusinessException;
 import tw.com.insurance.api.customer.dto.CustomerDtos.CustomerDeleteReviewPayload;
 import tw.com.insurance.api.customer.persistence.CustomerMapper;
-import tw.com.insurance.api.newcontract.codedefinition.service.CodeDefinitionService;
+import tw.com.insurance.api.codedefinition.service.CodeDefinitionService;
 
 class CustomerServiceImplDeletionTest {
 	private final CustomerMapper mapper = mock(CustomerMapper.class);
@@ -40,7 +40,7 @@ class CustomerServiceImplDeletionTest {
 
 		assertThatThrownBy(() -> service.deactivate(new CustomerDeleteReviewPayload("customer-001", 3L, null),
 				"request-001", "checker-001")).isInstanceOfSatisfying(BusinessException.class,
-					error -> assertThat(error.errorCode()).isEqualTo("CUS-4093"));
+						error -> assertThat(error.errorCode()).isEqualTo("CUS-4093"));
 	}
 
 	/** 建立刪除交易鎖定所需的最小主檔資料。 */

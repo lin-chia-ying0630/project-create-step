@@ -1,0 +1,6 @@
+interface:
+  display_name: "Grill Me"
+  short_description: "逐題查證並釐清計畫、模組邊界與架構決策，避免未確認即實作"
+  default_prompt: "使用 $grill-me 逐題檢驗這項計畫，先查證事實並在共同理解前停止實作。"
+policy:
+  allow_implicit_invocation: true

@@ -3,6 +3,7 @@ package tw.com.insurance.api.common;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import tw.com.insurance.api.common.error.CommonErrorCode;
@@ -21,6 +22,12 @@ public class ApiExceptionHandler {
 				.map(error -> error.getField() + " " + error.getDefaultMessage()).orElse("輸入資料格式錯誤");
 		return ResponseEntity.badRequest()
 				.body(ResponseBodyDto.failure(CommonErrorCode.INVALID_REQUEST.code(), message));
+	}
+
+	@ExceptionHandler(MissingRequestHeaderException.class)
+	ResponseEntity<ResponseBodyDto<Void>> handleMissingHeader(MissingRequestHeaderException exception) {
+		return ResponseEntity.badRequest().body(ResponseBodyDto.failure(CommonErrorCode.INVALID_REQUEST.code(),
+				"缺少必要請求標頭: " + exception.getHeaderName()));
 	}
 
 	@ExceptionHandler(Exception.class)

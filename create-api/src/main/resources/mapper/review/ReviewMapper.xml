@@ -8,13 +8,21 @@
   <insert id="insertCase">
     INSERT INTO new_contract.business_review_case
       (review_id, operation_type, function_code, business_key, payload_ciphertext, payload_key_version,
-       review_status, maker_id, submitted_at)
+       review_status, maker_id, submitted_at, assigned_reviewer_id, assigned_at, assigned_by)
     VALUES (#{reviewId}, #{operationType}, #{functionCode}, #{businessKey}, #{payload}, 'PII_KEY_V1',
-            'P', #{makerId}, CURRENT_TIMESTAMP(6))
+            'P', #{makerId}, CURRENT_TIMESTAMP(6), #{assignedReviewerId}, CURRENT_TIMESTAMP(6), #{makerId})
+  </insert>
+  <insert id="insertPendingAssignment">
+    INSERT INTO new_contract.pending_review_assignment
+      (review_id, assigned_reviewer_id, assigned_role_code, assigned_at, assigned_by)
+    VALUES (#{reviewId}, #{assignedReviewerId}, 'REVIEWER', CURRENT_TIMESTAMP(6), #{assignedBy})
   </insert>
   <!-- 覆核查詢以完整識別值比對；客戶 ID 透過新契約關係人檔關聯，不解密或掃描 payload。 -->
   <sql id="reviewQueryFilter">
     b.review_status = #{status}
+    <if test="assignedReviewerId != null and assignedReviewerId != ''">
+      AND b.assigned_reviewer_id = #{assignedReviewerId}
+    </if>
     <if test="operationType != null and operationType != ''">
       AND b.operation_type = #{operationType}
     </if>
@@ -48,7 +56,7 @@
   </sql>
   <select id="findPage" resultType="map">
     SELECT review_id, operation_type, business_key, review_status, maker_id, submitted_at,
-           reviewer_id, reviewed_at
+           assigned_reviewer_id, assigned_at, reviewer_id, reviewed_at
       FROM new_contract.business_review_case b
      WHERE <include refid="reviewQueryFilter"/>
      ORDER BY
@@ -63,7 +71,7 @@
   <!-- Cursor 僅以唯一 review_id 做 keyset pagination，並沿用與 count 完全相同的篩選條件。 -->
   <select id="findCursor" resultType="map">
     SELECT review_id, operation_type, business_key, review_status, maker_id, submitted_at,
-           reviewer_id, reviewed_at
+           assigned_reviewer_id, assigned_at, reviewer_id, reviewed_at
       FROM new_contract.business_review_case b
      WHERE <include refid="reviewQueryFilter"/>
     <if test="lastId != null and lastId != ''">
@@ -104,9 +112,25 @@
   <delete id="deletePendingLock">
     DELETE FROM pending_business_lock WHERE case_id=#{reviewId}
   </delete>
+  <delete id="deletePendingAssignment">
+    DELETE FROM new_contract.pending_review_assignment WHERE review_id=#{reviewId}
+  </delete>
+  <update id="updatePendingAssignment">
+    UPDATE new_contract.pending_review_assignment
+       SET assigned_reviewer_id=#{assignedReviewerId}, assigned_at=CURRENT_TIMESTAMP(6), assigned_by=#{assignedBy}
+     WHERE review_id=#{reviewId}
+  </update>
+  <update id="updateAssignment">
+    UPDATE new_contract.business_review_case
+       SET assigned_reviewer_id=#{assignedReviewerId}, assigned_at=CURRENT_TIMESTAMP(6), assigned_by=#{assignedBy},
+           record_version=record_version+1
+     WHERE review_id=#{reviewId} AND review_status='P' AND record_version=#{version}
+  </update>
   <insert id="insertAudit">
     INSERT INTO new_contract.business_review_audit_event
-      (audit_event_id, review_id, operation_type, operator_id, request_id, result_code, occurred_at)
-    VALUES (#{auditId}, #{reviewId}, #{operationType}, #{operatorId}, #{requestId}, #{resultCode}, CURRENT_TIMESTAMP(6))
+      (audit_event_id, review_id, operation_type, operator_id, request_id, result_code,
+       before_value, after_value, occurred_at)
+    VALUES (#{auditId}, #{reviewId}, #{operationType}, #{operatorId}, #{requestId}, #{resultCode},
+            #{beforeValue}, #{afterValue}, CURRENT_TIMESTAMP(6))
   </insert>
 </mapper>

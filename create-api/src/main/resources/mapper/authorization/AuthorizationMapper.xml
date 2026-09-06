@@ -49,19 +49,33 @@
   <select id="countUserRole" resultType="int">
     SELECT COUNT(*) FROM new_contract.app_user_role WHERE user_id=#{userId} AND role_code=#{roleCode}
   </select>
-  <select id="countRole" resultType="int">SELECT COUNT(*) FROM new_contract.app_role WHERE role_code=#{roleCode} AND active_flag='Y'</select>
-  <select id="countScreen" resultType="int">SELECT COUNT(*) FROM new_contract.screen_permission WHERE screen_code=#{screenCode} AND active_flag='Y'</select>
-  <insert id="insertUser">INSERT INTO new_contract.app_user(user_id,user_name) VALUES(#{userId},#{userName})</insert>
+  <select id="countRole" resultType="int">
+    SELECT COUNT(*) FROM new_contract.app_role WHERE role_code=#{roleCode} AND active_flag='Y'
+  </select>
+  <select id="countScreen" resultType="int">
+    SELECT COUNT(*) FROM new_contract.screen_permission WHERE screen_code=#{screenCode} AND active_flag='Y'
+  </select>
+  <insert id="insertUser">INSERT INTO new_contract.app_user(user_id,user_name) VALUES(#{userId},#{userName})
+  </insert>
   <update id="updateUserName">
-    UPDATE new_contract.app_user SET user_name=#{userName},updated_at=CURRENT_TIMESTAMP(6) WHERE user_id=#{userId}
+    UPDATE new_contract.app_user
+    SET user_name=#{userName},updated_at=CURRENT_TIMESTAMP(6)
+    WHERE user_id=#{userId}
   </update>
-  <delete id="deleteUserRoles">DELETE FROM new_contract.app_user_role WHERE user_id=#{userId}</delete>
   <delete id="deleteUserRole">
-    DELETE FROM new_contract.app_user_role WHERE user_id=#{userId} AND role_code=#{roleCode}
+    DELETE FROM new_contract.app_user_role
+    WHERE user_id=#{userId} AND role_code=#{roleCode}
   </delete>
-  <insert id="insertUserRole">INSERT INTO new_contract.app_user_role(user_id,role_code) VALUES(#{userId},#{roleCode})</insert>
-  <delete id="deleteRoleScreens">DELETE FROM new_contract.app_role_screen WHERE role_code=#{roleCode}</delete>
-  <insert id="insertRoleScreen">INSERT INTO new_contract.app_role_screen(role_code,screen_code) VALUES(#{roleCode},#{screenCode})</insert>
+  <insert id="insertUserRole">
+    INSERT INTO new_contract.app_user_role(user_id,role_code)
+    VALUES(#{userId},#{roleCode})
+  </insert>
+  <delete id="deleteRoleScreens">DELETE FROM new_contract.app_role_screen
+    WHERE role_code=#{roleCode}
+  </delete>
+  <insert id="insertRoleScreen">
+    INSERT INTO new_contract.app_role_screen(role_code,screen_code)
+    VALUES(#{roleCode},#{screenCode})</insert>
   <insert id="insertAuditEvent">
     INSERT INTO new_contract.authorization_audit_event(
       audit_event_id,operator_id,target_type,target_key,action_type,before_value,after_value

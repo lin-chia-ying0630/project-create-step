@@ -11,10 +11,10 @@ import static tw.com.insurance.api.authorization.dto.AuthorizationDtos.ScreenOpt
 import static tw.com.insurance.api.authorization.dto.AuthorizationDtos.UserAuthorization;
 import static tw.com.insurance.api.authorization.dto.AuthorizationDtos.UpdateReviewerRequest;
 import java.util.List;
+import tw.com.insurance.api.authorization.application.AuthorizationGuard;
 
-public interface AuthorizationService {
+public interface AuthorizationService extends AuthorizationGuard {
 	CurrentAuthorization current(String userId);
-	void requireRole(String userId, String roleCode);
 	List<UserAuthorization> findUsers(String operatorId);
 	List<RoleAuthorization> findRoles(String operatorId);
 	List<ScreenOption> findScreens(String operatorId);

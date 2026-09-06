@@ -1,5 +1,7 @@
 package tw.com.insurance.api.newcontract.service.impl;
 
+import static tw.com.insurance.api.codedefinition.application.CodeDefinitionValue.codeDefinition;
+
 import java.math.BigDecimal;
 import java.util.Map;
 import java.util.UUID;
@@ -7,7 +9,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tw.com.insurance.api.common.BusinessException;
-import tw.com.insurance.api.newcontract.codedefinition.service.CodeDefinitionService;
+import tw.com.insurance.api.codedefinition.application.CodeDefinitionCatalog;
 import tw.com.insurance.api.newcontract.domain.NewContractApplicationStatus;
 import tw.com.insurance.api.newcontract.domain.NewContractErrorCode;
 import tw.com.insurance.api.newcontract.domain.PremiumDueStatus;
@@ -21,9 +23,9 @@ import tw.com.insurance.api.newcontract.service.InitialPremiumService;
 @Service
 public class InitialPremiumServiceImpl implements InitialPremiumService {
 	private final NewContractMapper mapper;
-	private final CodeDefinitionService codeDefinitionService;
+	private final CodeDefinitionCatalog codeDefinitionService;
 
-	public InitialPremiumServiceImpl(NewContractMapper mapper, CodeDefinitionService codeDefinitionService) {
+	public InitialPremiumServiceImpl(NewContractMapper mapper, CodeDefinitionCatalog codeDefinitionService) {
 		this.mapper = mapper;
 		this.codeDefinitionService = codeDefinitionService;
 	}
@@ -45,11 +47,9 @@ public class InitialPremiumServiceImpl implements InitialPremiumService {
 	@Override
 	@Transactional
 	public PremiumMatchResult matchPremium(RemittanceSlipRequest request) {
-		if (!codeDefinitionService.isActiveCode("initial-premium", "payment_channel_code",
-				request.paymentChannelCode()))
-			throw new BusinessException(NewContractErrorCode.INVALID_PAYMENT_CHANNEL);
-		if (!codeDefinitionService.isActiveCode("initial-premium", "payer_role_code", request.payerRoleCode()))
-			throw new BusinessException(NewContractErrorCode.INVALID_PAYER_ROLE);
+		codeDefinitionService.requireActiveCodes(
+				codeDefinition("initial-premium", "payment_channel_code", request.paymentChannelCode()),
+				codeDefinition("initial-premium", "payer_role_code", request.payerRoleCode()));
 		PremiumDuePreview due = getPremiumDue(request.applicationNo());
 		BigDecimal difference = request.receivedAmount().subtract(due.calculatedPremiumAmount());
 		PremiumMatchOutcome outcome = PremiumMatchOutcome.evaluate(due.currencyCode(), request.currencyCode(),

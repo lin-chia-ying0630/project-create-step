@@ -31,7 +31,7 @@ def find_violations(root: Path) -> list[str]:
     for path in mapper_root.rglob("*.xml"):
         text = path.read_text(encoding="utf-8")
         if re.search(r"role_code\s*=\s*['\"](?:ADMIN|MAKER|REVIEWER)['\"]", text):
-            violations.append(f"{path.relative_to(root)}: 固定角色必須由 AuthorizationRole 參數傳入")
+            violations.append(f"{path.relative_to(root)}: 固定角色必須由 SystemRole 參數傳入")
 
     java_root = root / "create-api/src/main/java"
     resolver = java_root / "tw/com/insurance/api/common/util/RequestIdResolver.java"

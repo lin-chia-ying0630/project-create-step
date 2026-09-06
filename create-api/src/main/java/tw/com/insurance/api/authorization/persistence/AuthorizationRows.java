@@ -13,7 +13,7 @@ public final class AuthorizationRows {
 	public record ScreenRow(String screenCode, String screenNameZhTw, String routeName) {
 	}
 
-	/** 固定角色啟用狀態查詢列；顯示名稱只由 AuthorizationRole 提供。 */
+	/** 固定角色啟用狀態查詢列；顯示名稱只由 SystemRole 提供。 */
 	public record RoleRow(String roleCode, String activeFlag) {
 	}
 

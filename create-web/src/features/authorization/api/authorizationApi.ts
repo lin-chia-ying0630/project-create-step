@@ -1,4 +1,7 @@
 import { get, jsonRequest } from '../../../shared/api/apiClient'
+import { reviewerDirectoryApi, type ReviewerOption } from '../../../shared/api/reviewerDirectoryApi'
+
+export type { ReviewerOption } from '../../../shared/api/reviewerDirectoryApi'
 
 export interface CurrentAuthorization {
   userId: string
@@ -25,10 +28,6 @@ export interface ScreenOption {
   screenNameZhTw: string
   routeName: string
 }
-export interface ReviewerOption {
-  userId: string
-  userName: string
-}
 export interface CreateReviewerRequest {
   userId: string
 }
@@ -41,10 +40,7 @@ export const authorizationApi = {
   users: () => get<UserAuthorization[]>('/api/v1/authorization/users'),
   roles: () => get<RoleAuthorization[]>('/api/v1/authorization/roles'),
   screens: () => get<ScreenOption[]>('/api/v1/authorization/screens'),
-  reviewers: (query = '') =>
-    get<ReviewerOption[]>(
-      `/api/v1/authorization/reviewers?query=${encodeURIComponent(query.trim())}`,
-    ),
+  reviewers: (query = ''): Promise<ReviewerOption[]> => reviewerDirectoryApi.findCandidates(query),
   createReviewer: (request: CreateReviewerRequest) =>
     jsonRequest<boolean>('/api/v1/authorization/reviewers', 'POST', request),
   updateReviewer: (userId: string, request: UpdateReviewerRequest) =>

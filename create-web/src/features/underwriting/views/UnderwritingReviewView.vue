@@ -5,6 +5,7 @@ import QueryListPanels from '../../../shared/components/QueryListPanels.vue'
 import SingleQueryForm from '../../../shared/components/SingleQueryForm.vue'
 import SortableTableHeader from '../../../shared/components/SortableTableHeader.vue'
 import StatusMessage from '../../../shared/components/StatusMessage.vue'
+import ReviewAssigneeAutocomplete from '../../../shared/components/ReviewAssigneeAutocomplete.vue'
 import { createEmptyPageResult } from '../../../shared/utils/pagination'
 import { underwritingReviewApi } from '../api/underwritingReviewApi'
 import type {
@@ -30,6 +31,7 @@ const sortField = ref('applicationNo')
 const sortDirection = ref<'asc' | 'desc'>('asc')
 const queryInput = ref('')
 const appliedQuery = ref('')
+const assignedReviewerId = ref('')
 const selectedOutcome = computed(() =>
   outcomes.value.find((outcome) => outcome.decisionCode === decisionCode.value),
 )
@@ -114,6 +116,7 @@ async function openCase(item: UnderwritingReviewSummary) {
 function closeDialog() {
   reviewDialog.value?.close()
   preview.value = null
+  assignedReviewerId.value = ''
 }
 
 /** 將核保結果修改送交 Maker-Checker 覆核，核准前不修改案件。 */
@@ -123,13 +126,16 @@ async function submit() {
   error.value = null
   message.value = null
   try {
-    const result = await underwritingReviewApi.submit({
-      applicationNo: preview.value.applicationNo,
-      decisionCode: selectedOutcome.value.decisionCode,
-      reasonCode: reasonCode.value.trim(),
-      reasonDescription: reasonDescription.value.trim(),
-      expectedVersion: preview.value.recordVersion,
-    })
+    const result = await underwritingReviewApi.submit(
+      {
+        applicationNo: preview.value.applicationNo,
+        decisionCode: selectedOutcome.value.decisionCode,
+        reasonCode: reasonCode.value.trim(),
+        reasonDescription: reasonDescription.value.trim(),
+        expectedVersion: preview.value.recordVersion,
+      },
+      assignedReviewerId.value,
+    )
     message.value = `核保結果修改已送覆核，覆核編號：${result.reviewId}`
     closeDialog()
     await loadCases(reviewPage.value.page)
@@ -447,6 +453,7 @@ onMounted(async () => {
             </label>
           </div>
         </section>
+        <ReviewAssigneeAutocomplete v-model="assignedReviewerId" :disabled="submitting" />
         <div class="form-actions">
           <button
             type="button"
@@ -458,7 +465,13 @@ onMounted(async () => {
           </button>
           <button
             class="primary-button"
-            :disabled="submitting || !decisionCode || !reasonCode || reasonDescription.length < 5"
+            :disabled="
+              submitting ||
+              !decisionCode ||
+              !reasonCode ||
+              reasonDescription.length < 5 ||
+              !assignedReviewerId
+            "
             @click="submit"
           >
             {{ submitting ? '處理中…' : '送交覆核' }}

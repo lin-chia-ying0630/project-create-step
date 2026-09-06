@@ -7,19 +7,31 @@ import type {
   PaymentInstrumentValidationResult,
 } from '../types/applicationEntry'
 import type { ReviewSubmissionResult } from '../../review/types/review'
+import { reviewAssignmentHeaders } from '../../../shared/api/reviewerDirectoryApi'
 export const applicationEntryApi = {
   validatePaymentInstrument(
     command: PaymentInstrumentValidationRequest,
   ): Promise<PaymentInstrumentValidationResult> {
     return jsonRequest('/api/v1/new-contract/payment-instruments/validate', 'POST', command)
   },
-  create(command: CreateApplicationRequest): Promise<ReviewSubmissionResult> {
-    return jsonRequest('/api/v1/new-contract/applications', 'POST', command)
+  create(
+    command: CreateApplicationRequest,
+    assignedReviewerId: string,
+  ): Promise<ReviewSubmissionResult> {
+    return jsonRequest(
+      '/api/v1/new-contract/applications',
+      'POST',
+      command,
+      reviewAssignmentHeaders(assignedReviewerId),
+    )
   },
-  reservePolicyNumber(applicationNo: string): Promise<ReviewSubmissionResult> {
+  reservePolicyNumber(
+    applicationNo: string,
+    assignedReviewerId: string,
+  ): Promise<ReviewSubmissionResult> {
     return request(
       `/api/v1/new-contract/applications/${encodeURIComponent(applicationNo)}/policy-number`,
-      { method: 'POST' },
+      { method: 'POST', headers: reviewAssignmentHeaders(assignedReviewerId) },
     )
   },
   query(query: string): Promise<ApplicationQueryResult[]> {

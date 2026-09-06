@@ -1,5 +1,8 @@
 package tw.com.insurance.api.newcontract.service.impl;
 
+import static tw.com.insurance.api.codedefinition.application.CodeDefinitionValue.codeDefinition;
+import jakarta.validation.Validator;
+import tw.com.insurance.api.common.error.CommonErrorCode;
 import static tw.com.insurance.api.newcontract.dto.NewContractDtos.ApplicationQueryResult;
 import static tw.com.insurance.api.newcontract.dto.NewContractDtos.ApplicationAttachmentInput;
 import static tw.com.insurance.api.newcontract.dto.NewContractDtos.ApplicationQueryPage;
@@ -67,7 +70,7 @@ import tw.com.insurance.api.common.util.PageSortRequest;
 import tw.com.insurance.api.newcontract.domain.NewContractApplicationStatus;
 import tw.com.insurance.api.newcontract.domain.NewContractErrorCode;
 import tw.com.insurance.api.newcontract.domain.UnderwritingDecisionOutcome;
-import tw.com.insurance.api.newcontract.codedefinition.service.CodeDefinitionService;
+import tw.com.insurance.api.codedefinition.application.CodeDefinitionCatalog;
 import tw.com.insurance.api.newcontract.persistence.NewContractMapper;
 import tw.com.insurance.api.newcontract.productdefinition.dto.ProductDefinitionDto;
 import tw.com.insurance.api.newcontract.productdefinition.service.ProductDefinitionService;
@@ -77,15 +80,17 @@ import tw.com.insurance.api.newcontract.service.NewContractService;
 @Service
 public class NewContractServiceImpl implements NewContractService {
 	private final NewContractMapper mapper;
-	private final CodeDefinitionService codeDefinitionService;
+	private final CodeDefinitionCatalog codeDefinitionService;
 	private final ProductDefinitionService productDefinitionService;
 	private final InitialPremiumService initialPremiumService;
 	private final byte[] piiKey;
+	private final Validator validator;
 
-	public NewContractServiceImpl(NewContractMapper mapper, CodeDefinitionService codeDefinitionService,
+	public NewContractServiceImpl(NewContractMapper mapper, CodeDefinitionCatalog codeDefinitionService,
 			ProductDefinitionService productDefinitionService, InitialPremiumService initialPremiumService,
-			@Value("${app.pii-encryption-key}") String keyText) {
+			@Value("${app.pii-encryption-key}") String keyText, Validator validator) {
 		this.mapper = mapper;
+		this.validator = validator;
 		this.codeDefinitionService = codeDefinitionService;
 		this.productDefinitionService = productDefinitionService;
 		this.initialPremiumService = initialPremiumService;
@@ -136,8 +141,14 @@ public class NewContractServiceImpl implements NewContractService {
 
 	@Transactional
 	public CreateApplicationResult createApplication(CreateApplicationRequest request) {
-		if (!codeDefinitionService.isActiveCode("new-contract", "currency_code", request.currencyCode()))
-			throw new BusinessException(NewContractErrorCode.INVALID_CURRENCY);
+		// 覆核 payload 不經 Controller，正式寫入前重用 DTO 的格式限制，避免規則漂移。
+		if (!validator.validateValue(CreateApplicationRequest.class, "insuranceAgentCode", request.insuranceAgentCode())
+				.isEmpty()) {
+			throw new BusinessException(CommonErrorCode.INVALID_REQUEST);
+		}
+		codeDefinitionService.requireActiveCodes(codeDefinition("new-contract", "channel_code", request.channelCode()),
+				codeDefinition("new-contract", "currency_code", request.currencyCode()), codeDefinition(
+						"initial-premium", "payer_role_code", request.initialPremiumAuthorization().payerRoleCode()));
 		if (request.requestedEffectiveDate().isBefore(request.applicationDate()))
 			throw new BusinessException(NewContractErrorCode.INVALID_EFFECTIVE_DATE);
 		Long applicantVersion = mapper.findCustomerVersion(request.applicantCustomerId());
@@ -185,12 +196,15 @@ public class NewContractServiceImpl implements NewContractService {
 		if (investmentProduct && (!request.investmentRisk().applicable() || !request.investmentRisk().suitable()
 				|| !request.investmentRisk().disclosureConfirmed() || !request.investmentRisk().proposalDelivered()))
 			throw new BusinessException(NewContractErrorCode.INVESTMENT_SUITABILITY_REQUIRED);
-		if (investmentProduct && (!codeDefinitionService.isActiveCode("new-contract", "customer_risk_level_code",
-				request.investmentRisk().customerRiskLevel())
-				|| !codeDefinitionService.isActiveCode("new-contract", "product_risk_level_code",
-						request.investmentRisk().productRiskLevel())
-				|| !baseProduct.productRiskLevelCode().equals(request.investmentRisk().productRiskLevel())))
-			throw new BusinessException(NewContractErrorCode.INVESTMENT_SUITABILITY_REQUIRED);
+		if (investmentProduct) {
+			codeDefinitionService.requireActiveCodes(
+					codeDefinition("new-contract", "customer_risk_level_code",
+							request.investmentRisk().customerRiskLevel()),
+					codeDefinition("new-contract", "product_risk_level_code",
+							request.investmentRisk().productRiskLevel()));
+			if (!baseProduct.productRiskLevelCode().equals(request.investmentRisk().productRiskLevel()))
+				throw new BusinessException(NewContractErrorCode.INVESTMENT_SUITABILITY_REQUIRED);
+		}
 		BigDecimal sumAssured = request.coverages().stream().map(CoverageInput::sumAssuredAmount)
 				.reduce(BigDecimal.ZERO, BigDecimal::add);
 		BigDecimal premium = request.coverages().stream().map(CoverageInput::premiumAmount).reduce(BigDecimal.ZERO,

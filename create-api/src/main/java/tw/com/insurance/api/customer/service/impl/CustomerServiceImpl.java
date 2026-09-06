@@ -1,5 +1,6 @@
 package tw.com.insurance.api.customer.service.impl;
 
+import static tw.com.insurance.api.codedefinition.application.CodeDefinitionValue.codeDefinition;
 import static tw.com.insurance.api.customer.dto.CustomerDtos.CreateCustomerRequest;
 import static tw.com.insurance.api.customer.dto.CustomerDtos.CustomerResult;
 import static tw.com.insurance.api.customer.dto.CustomerDtos.CustomerPage;
@@ -42,14 +43,14 @@ import tw.com.insurance.api.customer.domain.CustomerIdentityNumberValidator;
 import tw.com.insurance.api.customer.domain.CustomerIdentityType;
 import tw.com.insurance.api.customer.domain.CustomerPhoneNumberValidator;
 import tw.com.insurance.api.customer.domain.TaiwanAddressValidator;
-import tw.com.insurance.api.newcontract.codedefinition.service.CodeDefinitionService;
+import tw.com.insurance.api.codedefinition.application.CodeDefinitionCatalog;
 
 @Service
 public class CustomerServiceImpl implements CustomerService {
 	private final CustomerMapper mapper;
-	private final CodeDefinitionService codeDefinitionService;
+	private final CodeDefinitionCatalog codeDefinitionService;
 	private final byte[] key;
-	public CustomerServiceImpl(CustomerMapper mapper, CodeDefinitionService codeDefinitionService,
+	public CustomerServiceImpl(CustomerMapper mapper, CodeDefinitionCatalog codeDefinitionService,
 			@Value("${app.pii-encryption-key}") String keyText) {
 		this.mapper = mapper;
 		this.codeDefinitionService = codeDefinitionService;
@@ -120,15 +121,13 @@ public class CustomerServiceImpl implements CustomerService {
 	/** 集中驗證送審與核准共同規則，並回傳後續寫入使用的正規化欄位。 */
 	private ValidatedCustomerRequest validateRequest(CreateCustomerRequest request) {
 		String identity = normalize(request.identityNo());
-		if (!codeDefinitionService.isActiveCode("customer-master", "identity_type_code",
-				request.identityTypeCode()))
-			throw new BusinessException(CustomerErrorCode.INVALID_IDENTITY_TYPE);
-		CustomerIdentityType identityType = identityType(request.identityTypeCode());
 		String customerType = request.customerTypeCode() == null || request.customerTypeCode().isBlank()
 				? "1"
 				: request.customerTypeCode();
-		if (!codeDefinitionService.isActiveCode("customer-master", "customer_type_code", customerType))
-			throw new BusinessException(CustomerErrorCode.INVALID_CUSTOMER_TYPE);
+		codeDefinitionService.requireActiveCodes(
+				codeDefinition("customer-master", "identity_type_code", request.identityTypeCode()),
+				codeDefinition("customer-master", "customer_type_code", customerType));
+		CustomerIdentityType identityType = identityType(request.identityTypeCode());
 		boolean organization = "2".equals(customerType);
 		if (!organization && !"1".equals(customerType))
 			throw new BusinessException(CustomerErrorCode.INVALID_CUSTOMER_TYPE);
@@ -182,9 +181,8 @@ public class CustomerServiceImpl implements CustomerService {
 		AddressRegion region = addressRegion(regionCode);
 		if (!isValidAddress(region, postalCode, address))
 			throw new BusinessException(CustomerErrorCode.INVALID_ADDRESS);
-		if (region == AddressRegion.TAIWAN
-				&& !codeDefinitionService.isActiveCode("customer-contact", "postal_code3", postalCode))
-			throw new BusinessException(CustomerErrorCode.INVALID_CONTACT_CODE);
+		if (region == AddressRegion.TAIWAN)
+			codeDefinitionService.requireActiveCodes(codeDefinition("customer-contact", "postal_code3", postalCode));
 		String normalizedPostalCode = region == AddressRegion.TAIWAN
 				? postalCode.trim()
 				: postalCode == null ? "" : postalCode.trim();
@@ -288,10 +286,8 @@ public class CustomerServiceImpl implements CustomerService {
 		long totalItems = mapper.countCustomers(exactQuery);
 		if (totalItems == 0)
 			return new CustomerPage(List.of(), 0, query.page(), query.pageSize(), 0, null, false);
-		List<CustomerSummary> items = mapper
-				.findCustomerPage(exactQuery, query.offset(), query.pageSize(), query.sortField(),
-						query.sortDirection())
-				.stream().map(CustomerServiceImpl::toSummary).toList();
+		List<CustomerSummary> items = mapper.findCustomerPage(exactQuery, query.offset(), query.pageSize(),
+				query.sortField(), query.sortDirection()).stream().map(CustomerServiceImpl::toSummary).toList();
 		int totalPages = query.totalPages(totalItems);
 		return new CustomerPage(items, totalItems, query.page(), query.pageSize(), totalPages, null,
 				query.page() < totalPages);
@@ -309,9 +305,7 @@ public class CustomerServiceImpl implements CustomerService {
 		boolean hasNext = rows.size() > cursorQuery.pageSize();
 		List<CustomerSummary> items = rows.stream().limit(cursorQuery.pageSize()).map(CustomerServiceImpl::toSummary)
 				.toList();
-		String nextCursor = hasNext
-				? cursorQuery.nextCursor(items.get(items.size() - 1).customerId())
-				: null;
+		String nextCursor = hasNext ? cursorQuery.nextCursor(items.get(items.size() - 1).customerId()) : null;
 		int totalPages = (int) Math.ceil((double) totalItems / cursorQuery.pageSize());
 		return new CustomerPage(items, totalItems, cursorQuery.page(), cursorQuery.pageSize(), totalPages, nextCursor,
 				hasNext);
@@ -363,17 +357,15 @@ public class CustomerServiceImpl implements CustomerService {
 			registeredPhone = contacts.get(CustomerContactType.CONTACT_PHONE.code());
 		boolean organization = "2".equals(text(master, "customer_type_code"));
 		CreateCustomerRequest request = new CreateCustomerRequest(text(master, "customer_type_code"),
-				text(master, "identity_type_code"),
-				decrypt((byte[]) master.get("identity_no_ciphertext")), text(master, "customer_name"),
-				text(master, "gender_code"), date(master, "birth_date"), date(master, "establishment_date"),
-				text(master, "responsible_person_name"), text(master, "industry_code"),
-				text(master, "organization_type_code"), text(master, "nationality_code"),
+				text(master, "identity_type_code"), decrypt((byte[]) master.get("identity_no_ciphertext")),
+				text(master, "customer_name"), text(master, "gender_code"), date(master, "birth_date"),
+				date(master, "establishment_date"), text(master, "responsible_person_name"),
+				text(master, "industry_code"), text(master, "organization_type_code"), text(master, "nationality_code"),
 				text(master, "residency_country_code"), organization ? null : registeredPhone, null,
-				contacts.get(CustomerContactType.COMPANY_PHONE.code()),
-				contacts.get(CustomerContactType.MOBILE.code()), contacts.get(CustomerContactType.EMAIL.code()),
-				organization ? null : region(registered), organization ? null : postal(registered),
-				organization ? null : address(registered), null, null, null, region(company),
-				postal(company), address(company), text(master, "occupation_code"),
+				contacts.get(CustomerContactType.COMPANY_PHONE.code()), contacts.get(CustomerContactType.MOBILE.code()),
+				contacts.get(CustomerContactType.EMAIL.code()), organization ? null : region(registered),
+				organization ? null : postal(registered), organization ? null : address(registered), null, null, null,
+				region(company), postal(company), address(company), text(master, "occupation_code"),
 				text(master, "source_of_funds_code"), text(master, "insurance_purpose_code"),
 				text(master, "consent_version"));
 		mapper.insertUpdateAudit(UUID.randomUUID().toString(), customerId, operatorId, requestId, "READ_SENSITIVE");
@@ -394,8 +386,7 @@ public class CustomerServiceImpl implements CustomerService {
 	/** 覆核核准後以樂觀鎖將客戶邏輯停用，並在同一交易寫入成功稽核。 */
 	@Override
 	@Transactional
-	public CustomerDeletionResult deactivate(CustomerDeleteReviewPayload payload, String requestId,
-			String reviewerId) {
+	public CustomerDeletionResult deactivate(CustomerDeleteReviewPayload payload, String requestId, String reviewerId) {
 		Map<String, Object> current = mapper.lockCustomer(payload.customerId());
 		validateDeletionContract(current, payload.recordVersion());
 		if (mapper.deactivateCustomer(payload.customerId(), payload.recordVersion(), reviewerId) != 1)
@@ -513,20 +504,12 @@ public class CustomerServiceImpl implements CustomerService {
 	}
 	/** 驗證 KYC 動態代碼均來自新契約自己的有效代碼設定。 */
 	private void validateKycCodes(CreateCustomerRequest request) {
-		boolean validOccupation = codeDefinitionService.isActiveCode("customer-kyc", "occupation_code",
-				request.occupationCode());
-		boolean validFunds = codeDefinitionService.isActiveCode("customer-kyc", "source_of_funds_code",
-				request.sourceOfFundsCode());
-		boolean validPurpose = codeDefinitionService.isActiveCode("customer-kyc", "insurance_purpose_code",
-				request.insurancePurposeCode());
-		if (!validOccupation || !validFunds || !validPurpose)
-			throw new BusinessException(CustomerErrorCode.INVALID_KYC_CODE);
-		boolean validNationality = codeDefinitionService.isActiveCode("common", "country_code",
-				request.nationalityCode());
-		boolean validResidence = codeDefinitionService.isActiveCode("common", "country_code",
-				request.residencyCountryCode());
-		if (!validNationality || !validResidence)
-			throw new BusinessException(CustomerErrorCode.INVALID_CONTACT_CODE);
+		codeDefinitionService.requireActiveCodes(
+				codeDefinition("customer-kyc", "occupation_code", request.occupationCode()),
+				codeDefinition("customer-kyc", "source_of_funds_code", request.sourceOfFundsCode()),
+				codeDefinition("customer-kyc", "insurance_purpose_code", request.insurancePurposeCode()),
+				codeDefinition("common", "country_code", request.nationalityCode()),
+				codeDefinition("common", "country_code", request.residencyCountryCode()));
 	}
 	private byte[] encrypt(String value) {
 		try {

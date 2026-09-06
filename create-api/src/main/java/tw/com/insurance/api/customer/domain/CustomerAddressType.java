@@ -2,9 +2,7 @@ package tw.com.insurance.api.customer.domain;
 
 /** 客戶地址的固定類型與繁中名稱。 */
 public enum CustomerAddressType {
-	REGISTERED("REGISTERED", "戶籍地址"),
-	CONTACT("CONTACT", "通訊地址"),
-	COMPANY("COMPANY", "公司地址");
+	REGISTERED("REGISTERED", "戶籍地址"), CONTACT("CONTACT", "通訊地址"), COMPANY("COMPANY", "公司地址");
 
 	private final String code;
 	private final String description;

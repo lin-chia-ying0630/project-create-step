@@ -4,6 +4,8 @@ import PageNavigator from '../../../shared/components/PageNavigator.vue'
 import QueryListPanels from '../../../shared/components/QueryListPanels.vue'
 import SortableTableHeader from '../../../shared/components/SortableTableHeader.vue'
 import StatusMessage from '../../../shared/components/StatusMessage.vue'
+import ReviewAssigneeAutocomplete from '../../../shared/components/ReviewAssigneeAutocomplete.vue'
+import FormField from '../../../shared/components/FormField.vue'
 import { createEmptyPageResult } from '../../../shared/utils/pagination'
 import { policyReversalApi } from '../api/policyReversalApi'
 import type { PolicyReversalPage, PolicyReversalPreview } from '../types/policyReversal'
@@ -19,15 +21,18 @@ const preview = ref<PolicyReversalPreview | null>(null)
 const policyPage = ref<PolicyReversalPage>(createEmptyPageResult())
 const sortField = ref('policyNo')
 const sortDirection = ref<'asc' | 'desc'>('asc')
+const assignedReviewerId = ref('')
 
-const canExecute = computed(
-  () =>
+const canExecute = computed(() =>
+  Boolean(
     preview.value &&
-    preview.value.blockers.length === 0 &&
-    reasonCode.value &&
-    reasonDescription.value.trim().length >= 10 &&
-    confirmed.value &&
-    !loading.value,
+      preview.value.blockers.length === 0 &&
+      reasonCode.value &&
+      reasonDescription.value.trim().length >= 10 &&
+      confirmed.value &&
+      assignedReviewerId.value &&
+      !loading.value,
+  ),
 )
 
 async function loadPreview() {
@@ -97,6 +102,7 @@ async function executeReversal() {
         confirmToken: p.confirmToken,
       },
       crypto.randomUUID(),
+      assignedReviewerId.value,
     )
     success.value = `承保撤回已送覆核，覆核編號：${result.reviewId}`
     preview.value = null
@@ -253,36 +259,40 @@ onMounted(() => loadPolicies(1))
         </ul>
       </section>
 
-      <section class="panel section-gap form">
-        <label
-          >原因代碼<select v-model="reasonCode">
-            <option value="WRONG_ISSUANCE">錯誤出單</option>
-            <option value="DUPLICATE_ISSUANCE">重複出單</option>
-            <option value="DATA_CORRECTION">資料修正重送</option>
-          </select></label
-        >
-        <label
-          >原因說明<textarea
-            v-model="reasonDescription"
-            maxlength="500"
-            rows="4"
-            placeholder="至少輸入 10 個字，請勿填寫健康或完整個資"
-          ></textarea>
-        </label>
+      <section class="panel section-gap">
+        <div class="field-grid">
+          <FormField label="原因代碼" required>
+            <select v-model="reasonCode">
+              <option value="WRONG_ISSUANCE">錯誤出單</option>
+              <option value="DUPLICATE_ISSUANCE">重複出單</option>
+              <option value="DATA_CORRECTION">資料修正重送</option>
+            </select>
+          </FormField>
+          <FormField label="原因說明" required wide>
+            <textarea
+              v-model="reasonDescription"
+              maxlength="500"
+              rows="4"
+              placeholder="至少輸入 10 個字，請勿填寫健康或完整個資"
+            ></textarea>
+          </FormField>
+          <ReviewAssigneeAutocomplete v-model="assignedReviewerId" :disabled="loading" />
+        </div>
         <label class="confirm"
           ><input v-model="confirmed" type="checkbox" />我已確認將保留正式保單並把契約狀態 01
           改為空白</label
         >
-        <button class="reversal-button" :disabled="!canExecute" @click="executeReversal">
-          送出契約狀態撤回覆核
-        </button>
+        <div class="form-actions">
+          <button class="reversal-button" :disabled="!canExecute" @click="executeReversal">
+            送出契約狀態撤回覆核
+          </button>
+        </div>
       </section>
     </template>
   </section>
 </template>
 
 <style scoped>
-.warning,
 .blocked {
   border-left: 4px solid #b42318;
   background: #fff2f0;
@@ -293,8 +303,7 @@ onMounted(() => loadPolicies(1))
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   gap: 1rem;
 }
-.grid div,
-.form label {
+.grid div {
   display: grid;
   gap: 0.35rem;
 }
@@ -302,23 +311,8 @@ onMounted(() => loadPolicies(1))
   color: #5c667a;
   font-size: 0.85rem;
 }
-.form {
-  display: grid;
-  gap: 1rem;
-}
 .confirm {
   display: flex !important;
   align-items: flex-start;
-}
-.error {
-  color: #b42318;
-}
-.success {
-  color: #087443;
-}
-@media (max-width: 760px) {
-  .danger {
-    width: 100%;
-  }
 }
 </style>

@@ -35,11 +35,14 @@ describe('customerApi pagination compatibility', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     await customerApi.findDetail('customer-001')
-    await customerApi.delete('customer-001', { recordVersion: 3 })
+    await customerApi.delete('customer-001', { recordVersion: 3 }, 'reviewer-001')
 
     expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/api/v1/customers/customer-001')
     const deleteOptions = fetchMock.mock.calls[1]?.[1] as RequestInit
     expect(deleteOptions).toEqual(expect.objectContaining({ method: 'DELETE' }))
+    expect((deleteOptions.headers as Record<string, string>)['X-Assigned-Reviewer-ID']).toBe(
+      'reviewer-001',
+    )
     expect(JSON.parse(String(deleteOptions.body))).toEqual({ recordVersion: 3 })
   })
 })

@@ -1,0 +1,77 @@
+{
+  "customer.customer_address.registered_address_region_code": {
+    "aliases": [
+      "registeredAddressRegionCode"
+    ]
+  },
+  "customer.customer_address.contact_address_region_code": {
+    "aliases": [
+      "addressRegionCode"
+    ]
+  },
+  "customer.customer_address.company_address_region_code": {
+    "aliases": [
+      "companyAddressRegionCode"
+    ]
+  },
+  "customer.customer_address.registered_postal_code": {
+    "aliases": [
+      "registeredPostalCode"
+    ]
+  },
+  "customer.customer_address.contact_postal_code": {
+    "aliases": [
+      "postalCode"
+    ]
+  },
+  "customer.customer_address.company_postal_code": {
+    "aliases": [
+      "companyPostalCode"
+    ]
+  },
+  "customer.customer_address.registered_address_ciphertext": {
+    "aliases": [
+      "registeredAddress"
+    ]
+  },
+  "customer.customer_address.contact_address_ciphertext": {
+    "aliases": [
+      "contactAddress"
+    ]
+  },
+  "customer.customer_address.company_address_ciphertext": {
+    "aliases": [
+      "companyAddress"
+    ]
+  },
+  "customer.customer_contact.registered_phone_ciphertext": {
+    "aliases": [
+      "registeredPhone"
+    ]
+  },
+  "customer.customer_contact.contact_phone_ciphertext": {
+    "aliases": [
+      "contactPhone"
+    ]
+  },
+  "customer.customer_contact.company_phone_ciphertext": {
+    "aliases": [
+      "companyPhone"
+    ]
+  },
+  "customer.customer_contact.mobile_phone_ciphertext": {
+    "aliases": [
+      "mobilePhone"
+    ]
+  },
+  "customer.customer_contact.email_ciphertext": {
+    "aliases": [
+      "email"
+    ]
+  },
+  "customer.customer_identity_document.identity_no_ciphertext": {
+    "aliases": [
+      "identityNo"
+    ]
+  }
+}

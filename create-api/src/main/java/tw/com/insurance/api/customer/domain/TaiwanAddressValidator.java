@@ -19,7 +19,8 @@ public final class TaiwanAddressValidator {
 	/**
 	 * 驗證含行政區、路街／巷弄／村里及門牌號碼的地址文字。
 	 *
-	 * @param address 使用者輸入的路街、巷弄、村里及門牌地址；行政區與郵遞區號分欄保存
+	 * @param address
+	 *            使用者輸入的路街、巷弄、村里及門牌地址；行政區與郵遞區號分欄保存
 	 * @return 是否符合臺灣地址基本格式
 	 */
 	public static boolean isValidAddress(String address) {

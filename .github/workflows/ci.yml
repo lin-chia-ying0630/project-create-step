@@ -71,19 +71,21 @@ jobs:
           java -jar create-api/target/create-api-0.0.1-SNAPSHOT.jar >/tmp/create-api-metadata.log 2>&1 &
           for attempt in $(seq 1 60); do
             if curl --fail --silent http://127.0.0.1:8080/actuator/health >/dev/null; then
+              curl --fail --silent http://127.0.0.1:8080/api/v1/metadata/sql-fields --output /tmp/sql-field-metadata.json
+              python3 -c 'import json; payload=json.load(open("/tmp/sql-field-metadata.json", encoding="utf-8")); assert payload["data"], "metadata API data 不得為空"'
               exit 0
             fi
             sleep 2
           done
           cat /tmp/create-api-metadata.log
           exit 1
-      - name: Check SQL comments and generated enum
+      - name: Check SQL field metadata
         env:
           SQL_METADATA_MYSQL_HOST: 127.0.0.1
           SQL_METADATA_MYSQL_PORT: '3306'
           SQL_METADATA_MYSQL_USER: root
           SQL_METADATA_MYSQL_PASSWORD: metadata-contract-only
-        run: python3 scripts/generate_sql_field_names.py --mysql --check
+        run: python3 scripts/check_sql_field_metadata.py --mysql
 
   api:
     runs-on: ubuntu-latest

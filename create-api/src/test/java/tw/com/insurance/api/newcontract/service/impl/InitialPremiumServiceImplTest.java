@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import tw.com.insurance.api.newcontract.codedefinition.service.CodeDefinitionService;
+import tw.com.insurance.api.codedefinition.service.CodeDefinitionService;
 import tw.com.insurance.api.newcontract.domain.NewContractApplicationStatus;
 import tw.com.insurance.api.newcontract.dto.NewContractDtos.RemittanceSlipRequest;
 import tw.com.insurance.api.newcontract.persistence.NewContractMapper;

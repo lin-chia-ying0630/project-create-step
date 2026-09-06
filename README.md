@@ -124,7 +124,9 @@ create-web/src/
 
 表單欄位外框由 `FormField.vue` 共用；資料庫代碼下拉由 `CodeDefinitionSelect.vue` 共用，統一顯示「代碼｜中文」。目前客戶類型、國籍、居住國家、郵遞區號、職業、資金來源、投保目的與保單幣別皆使用相同元件。
 
-「保單登打新增」採十頁條件式登打：受理與通路、契約關係人、投保內容、受益人、健康告知、聲明與簽署、首期保費授權、共同行銷同意、投資風險適合度及附件資料。保險商品下拉由 `insurance_product_definition` 商品定義檔提供；選定商品後由後端決定主／附約、傳統型壽險／投資型、幣別及投保限制，前端不得另行指定商品類型。首期保費授權頁必須直接登打授權書檔名與受控檔案參照，並同步列入附件清單。共同行銷頁只在適用案件啟用且「不同意」不得阻擋投保；投資型案件未完成適合度、風險揭露及文件交付不得送件。
+「保單登打新增」採十頁條件式登打：受理與通路、契約關係人、投保內容、受益人、健康告知、聲明與簽署、首期保費授權、共同行銷同意、投資風險適合度及附件資料。通路下拉由 `new-contract / channel_code` 欄位代碼設定提供，後端於正式建立案件前再次驗證代碼仍有效；前端不得維護固定選項或中文對照。保險商品下拉由 `insurance_product_definition` 商品定義檔提供；選定商品後由後端決定主／附約、傳統型壽險／投資型、幣別及投保限制，前端不得另行指定商品類型。首期保費授權頁必須直接登打授權書檔名與受控檔案參照，並同步列入附件清單。共同行銷頁只在適用案件啟用且「不同意」不得阻擋投保；投資型案件未完成適合度、風險揭露及文件交付不得送件。
+
+動態代碼由共用 `CodeDefinitionCatalog` 統一檢核。業務 Service 以一次 `requireActiveCodes(...)` 宣告本次操作使用的群組、欄位和值；不為每個代碼欄位重複建立 `if` 或專屬錯誤。群組與欄位完全沒有設定資料時回傳 `COD-5001`，訊息包含「未建立代碼對照表：對應代碼群組 `{group}`、代碼欄位 `{field}`」；對照表存在但代碼空白、不存在、停用或不在有效期間時回傳 `COD-4001`。
 
 完整銀行帳號或信用卡號只送至 `/api/v1/new-contract/payment-instruments/validate` 做格式檢核與不可逆代碼化；正式要保資料與覆核內容僅保存 Token、遮罩值及驗證狀態，不保存完整號碼、CVV、PIN，也不得輸出至 log。附件資料只保存受控 DMS／物件儲存參照及完整性 metadata，檔案內容不直接存入業務 JSON。
 
@@ -194,6 +196,7 @@ docs/analysis/<domain>/<feature>/
 | `java-code-analysis` | 追 Java 執行路徑，定位 Null、ArrayIndex、錯誤分支、transaction 與 exception 根因。 |
 | `sql-analyzer` | 分析 SQL、MyBatis mapping、欄位容量、DECIMAL、index、lock、affected rows 與 Flyway。 |
 | `enforce-mybatis-three-layer` | 建立、重構或檢查 package-by-feature 的 Controller、Service、Mapper 目錄與依賴。 |
+| `grill-me` | 以一次一題的方式檢驗計畫與架構決策；跨 feature 時自動使用 `improve-codebase-architecture` 焦點。 |
 | `design-pattern-guide` | 新增抽象、擴充核保規則、整合外部系統、重構條件分支或 review 架構時，選擇最小可行模式並避免過度設計。 |
 | `java-refactor` | 以 characterization test 保護行為後，小步拆解舊 Java 與複雜 if/else。 |
 | `liberty-debugger` | 診斷 Liberty、WAR、JNDI、Servlet、classloading、TLS 與 datasource。 |
@@ -204,6 +207,8 @@ docs/analysis/<domain>/<feature>/
 ## 可執行交付流程
 
 下列 orchestrator Skills 將既有單一能力組成可驗證流程；細部規則仍由被路由的專項 Skill 與 `AGENTS.md` 管理，避免重複維護。
+
+跨 feature、新增共用 abstraction、移動代碼／狀態／metadata／授權所有權或改變依賴方向時，`implement-full-stack-feature` 必須在修改產品程式前先使用 `grill-me` 的 `improve-codebase-architecture` 焦點完成 Architecture Gate。訪談一次只確認一項決策，並以實際 repository 證據固定模組所有權、application contract、依賴圖、ArchUnit 規則及本階段排除項；單一 feature 內且不改契約的局部修復不觸發此 Gate。
 
 流程與技術 Skill 只保存可跨功能重複使用的步驟及契約。`<feature>`、`<resource>`、`<Feature>` 等為待替換佔位符；專案中不存在的 Store、類別、API、資料表、錯誤碼或畫面不得因範例而建立。只有兩個以上實際功能具相同責任時才提取共用元件，無法共用的業務邏輯留在所屬 feature 或由正式需求定義。
 
@@ -411,17 +416,23 @@ Northflank Service 的容器連接埠維持 `8080`；若平台注入 `PORT`，Sp
 
 公開測試站設定 `AUTH_MODE=demo` 時會提供不含個資的固定 `demo-user` 測試身分，讓所有 Controller 仍維持同一份 JWT principal 契約。應用程式在未設定時安全預設為 `AUTH_MODE=sso`，未知模式會拒絕啟動，不再自動降級成 Demo；Demo 模式只供展示／開發環境使用，不代表公司 SSO 已完成。
 
+本機 Compose 預設同樣使用 `AUTH_MODE=sso`，登入者只取自統一入口 JWT `sub`。本機 Mock SSO 預設簽發 `sub=developer`，V50 只向前建立同名授權主檔並指派 `ADMIN`、`REVIEWER`、`MAKER`；V51 另建立 `sso-admin`、`sso-maker`、`sso-reviewer`，各自只授予對應單一角色，供入口切換身分驗證。若正式 IdP 使用其他 `sub`，必須先以授權管理流程建立同值使用者，不得由前端改名或自動取得 Demo 權限。
+
+本機 `docker/mysql/init/00-create-schemas.sql` 會預建 `new_contract`、`main`、`customer`，並授予 migration 帳號建立 schema 物件及執行 V8/V9 權限細分所需的 `GRANT OPTION`；此高權限只適用隔離的 Docker 資料庫，正式環境應使用獨立 migration 帳號與受控部署流程。
+
 Northflank 的 `a-linlin/create-api` 是 `https://p01--create-web--kkj9gmg9xdcp.code.run/` 對應的公開測試 API，必須明確保留 `AUTH_MODE=demo`。變更 Northflank combined service 時，`runtimeEnvironment` 會整組取代，更新前必須先保留既有資料庫連線與加密密鑰設定，不得只送單一環境變數。部署後依序確認 `/api/auth/me` 回傳 `200` 與 `demo-user`、`/api/v1/reviews` 回傳 `200`，並以瀏覽器直接開啟 `/reviews`，確認沒有登入重新導向循環。前端路由守衛只有在 `/api/auth/me` 明確回傳 401 或 403 時導向統一入口；部署重啟期間的 502／503 或瀏覽器網路失敗必須保留目前 route，交由頁面顯示服務暫時無法使用，不得導回同源首頁形成重新導向迴圈。
 
-正式環境必須設定 `AUTH_MODE=sso`，此時 `create-api` 的 `/api/**` 只接受 `SSO_ACCESS_TOKEN` HttpOnly Cookie 中的 RS256 JWT。後端會透過 `SSO_JWK_SET_URI` 驗證簽章，並檢查 `SSO_ISSUER`、有效期限及 `aud=NEW_CONTRACT`；未通過一律回傳 `401`。前端啟動及換頁會呼叫 `/api/auth/me`，未登入時依 `VITE_PORTAL_URL` 返回統一入口；正式環境未設定、設定格式無效，或誤設為同一公開主機的 `:5174` 時，皆維持同源 HTTPS。本機需要 `5174` 統一入口時必須明確設定 `VITE_PORTAL_URL=http://localhost:5174/`。本機 Compose 已設定 `host.docker.internal` 讀取入口 JWKS。
+正式環境必須設定 `AUTH_MODE=sso`，此時 `create-api` 的 `/api/**` 只接受 `SSO_ACCESS_TOKEN` HttpOnly Cookie 中的 RS256 JWT。後端會透過 `SSO_JWK_SET_URI` 驗證簽章，並檢查 `SSO_ISSUER`、有效期限及 `aud=NEW_CONTRACT`；未通過一律回傳 `401`。前端啟動及換頁會呼叫 `/api/auth/me`，未登入時依 `VITE_PORTAL_URL` 返回統一入口；正式環境未設定、設定格式無效，或誤設為同一公開主機的 `:5174` 時，皆維持同源 HTTPS。本機以 HTTP 從新契約開發埠 `5173`（備用 `5176`）啟動且未設定 `VITE_PORTAL_URL` 時，會保留目前 hostname 並自動導向 `5174`，例如 `localhost:5173` 導向 `localhost:5174`、區網 IP 亦維持同一 IP，避免未登入時重新載入自己形成閃爍；仍可用 `VITE_PORTAL_URL` 明確覆寫。本機 Compose 已設定 `host.docker.internal` 讀取入口 JWKS。
 
 V45 建立 `app_user`、`app_role`、`screen_permission`、使用者角色及角色畫面關聯檔。`/authorization` 主頁只顯示使用者授權清單，新增使用者、角色指派與角色畫面權限共用彈跳視窗；只有 `ADMIN` 可呼叫管理 API。只有具有有效 `REVIEWER` 角色的人員可呼叫覆核清單、明細、核准及退回 API，不能只靠前端隱藏按鈕。`/reviewers` 與 `/api/v1/authorization/reviewers` 提供覆核人員查詢、新增、修改及刪除；新增時從既有使用者選取並掛上 `REVIEWER`，不建立重複主檔，刪除只解除 `REVIEWER` 角色並保留帳號及其他角色。查詢 SQL 及新增、修改、刪除 Service 都以目前 JWT `sub` 排除本人；Maker 與 Checker 相同時，覆核決策仍由 Service 再次拒絕。使用者、角色、覆核人員及畫面權限異動會與正式授權寫入同一交易的 `authorization_audit_event`。
 
-全站頂端列使用既有 `/api/v1/authorization/me` 共用快取顯示目前使用者帳號與繁中角色名稱；角色名稱由後端固定 `AuthorizationRole` enum 回傳，前端不建立第二份角色翻譯表。相同回應中的 `roleCodes` 與 `routeNames` 繼續作為權限判斷契約，顯示文字不得取代後端授權檢核。
+全站頂端列使用既有 `/api/v1/authorization/me` 共用快取顯示目前使用者帳號與繁中角色名稱；角色名稱由 `authorization.application.SystemRole` 固定 enum 回傳，前端不建立第二份角色翻譯表。其他 feature 只能透過 `AuthorizationGuard` 執行角色檢查，不能引用授權模組的 domain、service 或 persistence。相同回應中的 `roleCodes` 與 `routeNames` 繼續作為權限判斷契約，顯示文字不得取代後端授權檢核。
 
 ## 要保作業 Maker-Checker 覆核
 
-所有會修改正式資料的操作先建立 `business_review_case`，核准前不呼叫原業務 Service。覆核工作台 `/reviews` 統一處理客戶建立、客戶修改、保單登打、承保撤回、批次承保作業及首期保費資料；客戶修改逐欄顯示 `before`／`after` 快照，保單號碼編發也視為保單登打類別的資料異動。
+所有會修改正式資料的操作先建立 `business_review_case`，核准前不呼叫原業務 Service。覆核工作台 `/reviews` 統一處理客戶建立、客戶修改、客戶刪除、保單登打、保單號碼編發、承保撤回、批次承保、核保決定及首期保費資料。點選任何案件都開啟同一個 `ReviewSnapshotDialog.vue`：有 `before／after` 時逐欄比較，只有一側時另一側顯示 `—`，既有平面 payload 視為異動後快照；不得依 `operationType` 再建立專用視窗。欄位中文只使用覆核明細 API 回傳、由 MySQL schema `COMMENT` 產生的 `fieldLabels`，前端不保存欄名對照。
+
+所有後端跨模組依賴統一經由目標 feature 的 `application` package：`customer`／`newcontract` 只引用 `review.application` 的最小覆核契約，`review` 只引用 `authorization.application` 與 `metadata.application`，`inquiry` 只引用 `newcontract.application` 與 `codedefinition.application`。具體核准 handler 留在擁有業務 DTO 與 Service 的模組；`codedefinition` 已提升為頂層 feature，但既有 API path 與 `new_contract.code_definition` table 暫不變。`FeatureModuleBoundaryTest` 以 ArchUnit 鎖定所有 feature 只能引用對方 application contract、application contract 不依賴 framework、`common` 不反向依賴 feature，且頂層 feature 不得形成循環依賴。
 
 批次承保作業畫面以「要保書號碼或正式保單號碼＋執行日」送覆核；核准後寫入 `underwriting_batch_request.requested_business_date`，排程請求狀態先記為 `W`（等待）。排程器每日 21:00（Asia/Taipei）啟動，只原子領取要保案件狀態為 `PW`、排程請求狀態為 `W`，且 `requested_business_date = 當日臺北日期` 的案件；領件後排程狀態改為 `P`（處理中）。案件必須已有要保人與被保險人、基本金額及日期有效、已於案件建立時固定正式保單號碼，且首期保險費已銷帳；全部通過時狀態改為 `S`（完成）並寫入正式保單主檔，任一條件未通過則改為 `R`（照會／退件）。過去的執行日不得新增，以免留下不會再被排程領取的資料。
 
@@ -461,28 +472,17 @@ V30 建立 `TEST-NC-0001`～`TEST-NC-0100` 與對應的 `TEST-UW-0001`～`TEST-U
 
 資料庫 migration 以英文 table／column 識別字維持跨系統契約，並以繁中 `COMMENT` 定義業務名稱。V21 補齊首期保費、送金單、銷帳與批次承保欄位；V43 再補齊目前 SQL 實體仍缺少的表名與欄位繁中 metadata。既有 migration 不回改 checksum，後續名稱調整一律以新的 forward-only migration 更新；前端顯示名稱改由 `/api/v1/metadata/sql-fields` 取得，不與 `code-definition` 混用。
 
-`SqlFieldName` 不再人工逐欄維護。`scripts/generate_sql_field_names.py` 會從已完成 Flyway 的 MySQL `information_schema.columns` 讀取所有非系統 schema 的全部欄位，排除 MySQL 系統 schema 與 `flyway_schema_history`，並將 SQL `COMMENT` 轉為 enum 的繁中名稱。無法由 `snake_case` 推算的 API payload 欄位只放在 `scripts/sql-field-name-overrides.json`，不得在前端建立第二份對照。
+`metadata` 模組執行時透過 MyBatis 查詢 MySQL `information_schema.columns`，直接以已完成 Flyway 的 schema `COMMENT` 作為繁中欄位名稱，並在第一次使用後建立不可變快取；repository 不保存衍生的 Java enum。無法由 `snake_case` 推算的 API payload 欄位只在 `create-api/src/main/resources/metadata/sql-field-aliases.json` 保存 `API field → schema.table.column` 結構映射，不得保存中文文案，別名仍使用其 SQL 欄位 `COMMENT`。正規化資料表若以同一儲存欄位承載多種邏輯欄位，使用不重複儲存資料的 virtual generated column 分別定義 SQL 欄位與繁中 `COMMENT`；不得將欄位名稱放入只供下拉選單使用的 `code_definition`。前端不得建立第二份對照；migration 後重新啟動 API 即會建立新快取。
 
-本機 schema 更新後執行：
-
-```bash
-SQL_METADATA_MYSQL_HOST=127.0.0.1 \
-SQL_METADATA_MYSQL_PORT=3306 \
-SQL_METADATA_MYSQL_USER=<database-user> \
-SQL_METADATA_MYSQL_PASSWORD=<database-password> \
-python3 scripts/generate_sql_field_names.py --mysql --write
-cd create-api && ./mvnw spotless:apply
-```
-
-提交前及 CI 執行唯讀比對：
+本機 schema 更新後或提交前執行：
 
 ```bash
 SQL_METADATA_MYSQL_HOST=127.0.0.1 \
 SQL_METADATA_MYSQL_PORT=3306 \
 SQL_METADATA_MYSQL_USER=<database-user> \
 SQL_METADATA_MYSQL_PASSWORD=<database-password> \
-python3 scripts/generate_sql_field_names.py --mysql --check
-python3 -m unittest scripts/test_generate_sql_field_names.py
+python3 scripts/check_sql_field_metadata.py --mysql
+python3 -m unittest scripts/test_check_sql_field_metadata.py
 ```
 
 缺少繁中 `COMMENT`、仍含 `TODO／TBD／待補`、重複 SQL 欄位、找不到 override 欄位或 enum 未同步時，檢查必須失敗。CI 使用一次性 MySQL 跑完全部 Flyway 後檢查，不會連線或修改開發與正式資料庫。
@@ -496,3 +496,17 @@ python3 -m unittest scripts/test_generate_sql_field_names.py
 | AOP | 可集中無敏感內容的 use-case 稽核樣板，不攔截 DTO 全文，也不取代顯式覆核 workflow。 |
 
 待審防重使用 `pending_business_lock(function_code, unique_key)`；核准、退回時與案件狀態一起釋放。含個資或健康告知的 payload 使用 `PII_ENCRYPTION_KEY` 以 AES-GCM 加密，清單 API 不回傳 payload，只有明細 API 會解密供覆核人檢視。
+
+## 招攬人員登錄字號
+
+要保書登打的 `insuranceAgentCode` 採人身保險業務員登錄字號格式：選填，提供時須為 10 碼半形數字；API 接受 `null` 或空字串表示未填。前端使用文字欄位保留前導零，提供數字鍵盤及格式提示；後端 Request 驗證拒絕不合格式的值（HTTP 400）。資料庫仍保留原有容量，不改寫歷史資料。
+
+格式來源：[壽險公會人身保險業務員變更登錄證字號作業辦法](https://www.lia-roc.org.tw/list_article?article_content=64)。此限制不代表登錄資格查核，也不推定產險、特殊編號的年度或次別範圍；既有不合格式的 API 輸入將不再接受。回歸測試：`InsuranceAgentCodeValidationTest`。
+
+正式建立要保案件時，Service 會再次套用 DTO 的登錄字號格式檢核，涵蓋覆核核准與內部呼叫；不合格式時回傳 `REQ-4001`（HTTP 400），且不進行資料查詢或寫入。既有不合格式的待審案件亦會被拒絕，不自動改寫原值。
+
+## MyBatis SQL Log 與敏感資料遮蔽
+
+`create-api` 禁用 MyBatis 原生 `StdOutImpl` 與 Parameters log，避免繞過遮蔽直接輸出參數。需要診斷 SQL 時，由 `MaskedSqlLogInterceptor` 統一輸出 statement ID、保留 `?` 佔位符的單行 SQL，以及依欄位名稱處理後的參數；預設 logger 為 `debug`，可用 `MASKED_SQL_LOG_LEVEL=info` 關閉明細。
+
+一般業務鍵沿用 POS 的前後段遮蔽方式；Email、電話與地址使用專用遮蔽。身分證號、加密內容、hash、付款 Token、覆核 payload、前後快照、健康告知明細、文件參照、出生日期、保費及保險金額等高敏感欄位完整輸出為 `[REDACTED]`。攔截器若無法解析參數，只記錄錯誤類型並繼續執行資料庫操作，不輸出例外訊息或原始物件。

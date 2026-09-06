@@ -79,6 +79,7 @@ Route（選定唯一主要流程）
 - **單一入口模式**：一個任務只選一個主要 Workflow；其他 Skills 是被路由的專項能力，不競爭主流程。
 - **漸進載入模式**：先以 name／description 選 Skill，再完整讀取被選中的 `SKILL.md`；只有任務需要時才讀取其直接連結的 references。
 - **契約閘門模式**：執行前明確列出已確認輸入、預期輸出、授權邊界、完成條件及遇到何種狀況必須停止。
+- **架構訪談閘門模式**：跨 feature 或所有權異動在實作前使用 `grill-me` 的 `improve-codebase-architecture` 焦點，一次確認一項模組邊界、application contract、權威來源與依賴方向；共同理解未確認前不修改產品程式。
 - **證據閘門模式**：每個重要結論須能指向程式、schema、設定、測試或 runtime evidence；文件範例與網路做法不能單獨證明本專案現況。
 - **有限修正模式**：實作、驗證、修正採有限迴圈；相同阻擋重複兩次時回到權威來源重查假設，不以反覆 patch 擴大範圍。
 - **失敗封閉模式**：缺少授權、必要輸入、真實驗證環境或安全前提時，標示未驗證並停止相應動作，不自動改用較寬鬆模式。
@@ -171,6 +172,7 @@ Route（選定唯一主要流程）
 ```text
 確認實作授權
     → 盤點現況與共用能力
+    → 跨 feature 時完成 improve-codebase-architecture Architecture Gate
     → 固定跨層契約
     → 實作必要的資料／後端／前端層
     → 補測試與文件
@@ -244,6 +246,7 @@ legacy-code-explainer
 | 情境 | 專項 Skill |
 |---|---|
 | Java／MyBatis 新增、重構或分層檢查 | `enforce-mybatis-three-layer` |
+| 跨 feature、所有權、共用抽象或依賴方向異動的實作前決策 | `grill-me`，焦點使用 `improve-codebase-architecture` |
 | 所有程式與技術文件建立、修改或審查 | `enforce-code-writing-standards` |
 | 已證明有多種實作、外部轉接或複雜狀態變化 | `design-pattern-guide` |
 | Java 執行路徑與例外根因 | `java-code-analysis` |
@@ -264,6 +267,7 @@ legacy-code-explainer
 - [ ] 已確認任務是分析、實作、審查、發布或診斷。
 - [ ] 文件提到的 module、class、API、資料表、Store 與畫面在 repository 實際存在，或清楚標示為佔位符／待建立需求。
 - [ ] 只有真正跨功能且責任相同的內容進入 `common`／`shared`。
+- [ ] 跨 feature 或所有權異動已先完成 `improve-codebase-architecture` Architecture Gate，並確認 application contract 與 ArchUnit 邊界。
 - [ ] 已執行與風險相稱的驗證。
 - [ ] 通過、失敗、跳過及未執行項目分開回報。
 - [ ] 未經授權沒有進行 commit、push、PR、merge 或部署。

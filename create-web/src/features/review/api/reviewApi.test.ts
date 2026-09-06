@@ -19,7 +19,7 @@ describe('reviewApi pagination compatibility', () => {
     )
 
     expect(String(fetchMock.mock.calls[0]?.[0])).toContain(
-      '/api/v1/reviews?status=P&page=2&pageSize=20&sort=businessKey%2Cdesc&query=APP-001&operationType=CUSTOMER_CREATE',
+      '/api/v1/reviews?status=P&page=2&pageSize=20&sort=businessKey%2Cdesc&assignmentScope=assigned&query=APP-001&operationType=CUSTOMER_CREATE',
     )
     expect(fetchMock.mock.calls[0]?.[1]).toEqual(
       expect.objectContaining({ signal: controller.signal, credentials: 'same-origin' }),
@@ -39,8 +39,20 @@ describe('reviewApi pagination compatibility', () => {
     })
 
     expect(String(fetchMock.mock.calls[0]?.[0])).toContain(
-      'status=P&cursor=next-token&pageSize=50&sort=reviewId%2Casc&query=APP-001&operationType=CUSTOMER_CREATE',
+      'status=P&cursor=next-token&pageSize=50&sort=reviewId%2Casc&assignmentScope=assigned&query=APP-001&operationType=CUSTOMER_CREATE',
     )
+  })
+
+  it('ADMIN 轉派使用案件資源並送出新覆核人員 ID', async () => {
+    const fetchMock = successfulPageFetch()
+    vi.stubGlobal('fetch', fetchMock)
+
+    await reviewApi.reassign('review-001', 'reviewer-002')
+
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/api/v1/reviews/review-001/reassign')
+    const options = fetchMock.mock.calls[0]?.[1] as RequestInit
+    expect(options.method).toBe('POST')
+    expect(JSON.parse(String(options.body))).toEqual({ assignedReviewerId: 'reviewer-002' })
   })
 })
 

@@ -30,6 +30,7 @@ description: Diagnose local Docker Compose or hosted deployment failures involvi
 
 - 不將認證 API 的 502／503、逾時或網路失敗視為未登入；只有契約明定的 401／403 才能觸發登入導向。
 - 不把登入入口指回目前同源 URL 或失效的開發連接埠；必須驗證導向目標不會形成重新導向迴圈。
+- 本機新契約從 HTTP `5173`／`5176` 啟動且沒有建置期 `VITE_PORTAL_URL` 時，入口 fallback 必須保留目前 hostname 並改用 `5174`；同時以 localhost、區網 IP 與正式 HTTPS 回歸測試鎖定行為。
 - 不以畫面存在分頁控制項證明後端已分頁；必須核對 API 回傳筆數、總筆數契約與 SQL 的 `LIMIT`／`OFFSET` 或等效機制。
 - 不讓搜尋型下拉在開啟時載入完整大型代碼表；應使用最小輸入長度、debounce、結果上限與過期請求取消。
 - 不在未確認 PID、signal forwarding、平台生命週期及副作用前，向正式或共用測試容器發送 JVM signal、kill 或 restart。
