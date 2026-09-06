@@ -55,8 +55,8 @@ class AuthorizationControllerContractTest {
 				.thenReturn(List.of(new ReviewerOption("reviewer-02", "王覆核")));
 
 		mockMvc.perform(get("/api/v1/authorization/reviewers").param("query", "王")
-				.with(jwt().jwt(token -> token.subject("admin-01"))))
-				.andExpect(status().isOk()).andExpect(jsonPath("$.successCode").value("AUTH-2006"))
+				.with(jwt().jwt(token -> token.subject("admin-01")))).andExpect(status().isOk())
+				.andExpect(jsonPath("$.successCode").value("AUTH-2006"))
 				.andExpect(jsonPath("$.data[0].userId").value("reviewer-02"));
 		verify(authorizationService).findReviewersExcluding("admin-01", "王");
 	}
@@ -64,15 +64,14 @@ class AuthorizationControllerContractTest {
 	@Test
 	void reviewerCrudReturnsUniqueSuccessCodes() throws Exception {
 		mockMvc.perform(post("/api/v1/authorization/reviewers").contentType("application/json")
-				.content("{\"userId\":\"reviewer-02\"}")
-				.with(jwt().jwt(token -> token.subject("admin-01"))))
+				.content("{\"userId\":\"reviewer-02\"}").with(jwt().jwt(token -> token.subject("admin-01"))))
 				.andExpect(status().isOk()).andExpect(jsonPath("$.successCode").value("AUTH-2009"));
 		mockMvc.perform(put("/api/v1/authorization/reviewers/reviewer-02").contentType("application/json")
 				.content("{\"userName\":\"王大明\"}").with(jwt().jwt(token -> token.subject("admin-01"))))
 				.andExpect(status().isOk()).andExpect(jsonPath("$.successCode").value("AUTH-2010"));
 		mockMvc.perform(delete("/api/v1/authorization/reviewers/reviewer-02")
-				.with(jwt().jwt(token -> token.subject("admin-01"))))
-				.andExpect(status().isOk()).andExpect(jsonPath("$.successCode").value("AUTH-2011"));
+				.with(jwt().jwt(token -> token.subject("admin-01")))).andExpect(status().isOk())
+				.andExpect(jsonPath("$.successCode").value("AUTH-2011"));
 
 		verify(authorizationService).createReviewer("admin-01", new CreateReviewerRequest("reviewer-02"));
 		verify(authorizationService).updateReviewer("admin-01", "reviewer-02", new UpdateReviewerRequest("王大明"));

@@ -11,6 +11,7 @@ import SingleQueryForm from '../../../shared/components/SingleQueryForm.vue'
 import CodeDefinitionSelect from '../../../shared/components/CodeDefinitionSelect.vue'
 import CodeDefinitionAutocomplete from '../../../shared/components/CodeDefinitionAutocomplete.vue'
 import StatusMessage from '../../../shared/components/StatusMessage.vue'
+import ReviewAssigneeAutocomplete from '../../../shared/components/ReviewAssigneeAutocomplete.vue'
 import { sqlFieldMetadataApi } from '../../../shared/api/sqlFieldMetadataApi'
 import type { CodeDefinitionOption } from '../../../shared/types/codeDefinition'
 import { createEmptyPageResult } from '../../../shared/utils/pagination'
@@ -95,6 +96,7 @@ const consent = ref(false),
   error = ref<string | null>(null)
 
 const customerPage = ref<CustomerPage>(createEmptyPageResult<CustomerSummary>())
+const assignedReviewerId = ref('')
 const queryInput = ref('')
 const appliedQuery = ref('')
 const sortField = ref('customerId')
@@ -427,6 +429,7 @@ const dialogTitle = computed(() => {
 function resetForm() {
   Object.assign(form, createEmptyCustomerForm())
   consent.value = false
+  assignedReviewerId.value = ''
 }
 
 /** 從完整明細回填共用視窗，將 nullable API 欄位正規化為可顯示字串。 */
@@ -619,11 +622,15 @@ async function submit() {
       organizationTypeCode: form.customerTypeCode === '2' ? form.organizationTypeCode : null,
     }
     const result = editingCustomerId.value
-      ? await customerApi.update(editingCustomerId.value, {
-          recordVersion: editingRecordVersion.value ?? 0,
-          customer: payload,
-        })
-      : await customerApi.create(payload)
+      ? await customerApi.update(
+          editingCustomerId.value,
+          {
+            recordVersion: editingRecordVersion.value ?? 0,
+            customer: payload,
+          },
+          assignedReviewerId.value,
+        )
+      : await customerApi.create(payload, assignedReviewerId.value)
     message.value = `客戶${editingCustomerId.value ? '修改' : '建立'}已送覆核，覆核編號：${result.reviewId}`
     closeCustomer()
     await loadCustomers(1)
@@ -640,9 +647,13 @@ async function submitDelete() {
   loading.value = true
   error.value = null
   try {
-    const result = await customerApi.delete(editingCustomerId.value, {
-      recordVersion: editingRecordVersion.value,
-    })
+    const result = await customerApi.delete(
+      editingCustomerId.value,
+      {
+        recordVersion: editingRecordVersion.value,
+      },
+      assignedReviewerId.value,
+    )
     message.value = `客戶刪除已送覆核，覆核編號：${result.reviewId}`
     closeCustomer()
     await loadCustomers(1)
@@ -1057,13 +1068,18 @@ onMounted(() => Promise.all([loadKycCodeDefinitions(), loadFieldMetadata(), load
           <p v-if="dialogMode === 'delete'" class="field-hint delete-confirmation">
             核准後客戶狀態將改為 INACTIVE；客戶資料與稽核紀錄不會被物理刪除。
           </p>
+          <ReviewAssigneeAutocomplete
+            v-if="dialogMode === 'create' || dialogMode === 'edit' || dialogMode === 'delete'"
+            v-model="assignedReviewerId"
+            :disabled="loading"
+          />
           <StatusMessage :message="error" type="error" />
           <div class="form-actions">
             <button type="button" class="secondary-button" @click="cancelEdit">關閉</button>
             <button
               v-if="dialogMode === 'create' || dialogMode === 'edit'"
               class="primary-button"
-              :disabled="loading || !consent"
+              :disabled="loading || !consent || !assignedReviewerId"
             >
               {{
                 loading
@@ -1076,7 +1092,7 @@ onMounted(() => Promise.all([loadKycCodeDefinitions(), loadFieldMetadata(), load
             <button
               v-if="dialogMode === 'delete'"
               class="secondary-button reject-button"
-              :disabled="loading"
+              :disabled="loading || !assignedReviewerId"
             >
               {{ loading ? '處理中…' : '送出客戶刪除覆核' }}
             </button>

@@ -1,10 +1,23 @@
-/** 解析未登入時的統一入口網址；公開站不得因錯誤設定而導向同主機的本機開發埠。 */
+const LOCAL_NEW_CONTRACT_PORTS = new Set(['5173', '5176'])
+
+function resolveFallbackPortalUrl(currentOrigin: string): string {
+  const currentUrl = new URL(currentOrigin)
+  const isLocalNewContractOrigin =
+    currentUrl.protocol === 'http:' && LOCAL_NEW_CONTRACT_PORTS.has(currentUrl.port)
+
+  if (!isLocalNewContractOrigin) return `${currentUrl.origin}/`
+
+  currentUrl.port = '5174'
+  return `${currentUrl.origin}/`
+}
+
+/** 解析未登入時的統一入口網址；本機導向 5174，公開站不得導向開發埠。 */
 export function resolvePortalUrl(
   configuredPortalUrl: string | undefined,
   currentOrigin: string,
 ): string {
   const configured = configuredPortalUrl?.trim()
-  if (!configured) return `${currentOrigin}/`
+  if (!configured) return resolveFallbackPortalUrl(currentOrigin)
 
   try {
     const configuredUrl = new URL(configured)
@@ -15,7 +28,7 @@ export function resolvePortalUrl(
       configuredUrl.port === '5174'
     return usesInvalidPublicDevelopmentPort ? `${currentUrl.origin}/` : configuredUrl.toString()
   } catch {
-    return `${currentOrigin}/`
+    return resolveFallbackPortalUrl(currentOrigin)
   }
 }
 

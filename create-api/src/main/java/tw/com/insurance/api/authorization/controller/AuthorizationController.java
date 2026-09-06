@@ -87,8 +87,7 @@ public class AuthorizationController {
 	}
 
 	@DeleteMapping("/reviewers/{reviewerId}")
-	public ResponseBodyDto<Boolean> deleteReviewer(@PathVariable String reviewerId,
-			@AuthenticationPrincipal Jwt jwt) {
+	public ResponseBodyDto<Boolean> deleteReviewer(@PathVariable String reviewerId, @AuthenticationPrincipal Jwt jwt) {
 		service.deleteReviewer(jwt.getSubject(), reviewerId);
 		return ResponseBodyDto.success(ApiSuccessCode.AUTH_REVIEWER_DELETED, true);
 	}

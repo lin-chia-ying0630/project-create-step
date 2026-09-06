@@ -1,6 +1,7 @@
 import { get, jsonRequest } from '../../../shared/api/apiClient'
 import type { PremiumDuePreview, RemittanceSlipRequest } from '../types/premiumPayment'
 import type { ReviewSubmissionResult } from '../../review/types/review'
+import { reviewAssignmentHeaders } from '../../../shared/api/reviewerDirectoryApi'
 export const premiumPaymentApi = {
   getDue(applicationNo: string): Promise<PremiumDuePreview> {
     return get(
@@ -11,9 +12,11 @@ export const premiumPaymentApi = {
   createRemittanceSlip(
     command: RemittanceSlipRequest,
     key: string,
+    assignedReviewerId: string,
   ): Promise<ReviewSubmissionResult> {
     return jsonRequest('/api/v1/new-contract/remittance-slips', 'POST', command, {
       'Idempotency-Key': key,
+      ...reviewAssignmentHeaders(assignedReviewerId),
     })
   },
 }

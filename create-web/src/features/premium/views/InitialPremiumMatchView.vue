@@ -6,6 +6,7 @@ import { premiumPaymentApi } from '../api/premiumPaymentApi'
 import type { PremiumDuePreview } from '../types/premiumPayment'
 import SingleQueryForm from '../../../shared/components/SingleQueryForm.vue'
 import StatusMessage from '../../../shared/components/StatusMessage.vue'
+import ReviewAssigneeAutocomplete from '../../../shared/components/ReviewAssigneeAutocomplete.vue'
 const localNow = () => {
   const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
   return d.toISOString().slice(0, 16)
@@ -23,7 +24,8 @@ const applicationNo = ref(''),
   showRemittanceForm = ref(false),
   message = ref<string | null>(null),
   error = ref<string | null>(null),
-  loading = ref(false)
+  loading = ref(false),
+  assignedReviewerId = ref('')
 
 /** 載入送金單使用的動態代碼，避免畫面另行維護代碼中文。 */
 onMounted(async () => {
@@ -95,6 +97,7 @@ async function createRemittanceSlip() {
         payerRoleCode: payerRoleCode.value || null,
       },
       crypto.randomUUID(),
+      assignedReviewerId.value,
     )
     message.value = `新增送金單已送覆核，覆核編號：${r.reviewId}`
     showRemittanceForm.value = false
@@ -147,6 +150,7 @@ async function createRemittanceSlip() {
           <small>保費計算版本</small><strong>{{ due.calculationRuleVersion }}</strong>
         </div>
       </div>
+      <ReviewAssigneeAutocomplete v-model="assignedReviewerId" :disabled="loading" />
       <div class="form-actions">
         <button class="primary-button" :disabled="loading" @click="showRemittanceForm = true">
           新增送金單
@@ -224,7 +228,8 @@ async function createRemittanceSlip() {
             !collectionReference ||
             !payerRoleCode ||
             !receivedAmount ||
-            !receivedAt
+            !receivedAt ||
+            !assignedReviewerId
           "
           @click="createRemittanceSlip"
         >

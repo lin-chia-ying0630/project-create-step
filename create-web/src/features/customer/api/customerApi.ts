@@ -1,6 +1,7 @@
 import { get, jsonRequest } from '../../../shared/api/apiClient'
 import type { ReviewSubmissionResult } from '../../review/types/review'
 import type { CursorPageOptions } from '../../../shared/types/common'
+import { reviewAssignmentHeaders } from '../../../shared/api/reviewerDirectoryApi'
 import type {
   CreateCustomerRequest,
   CustomerEditDetail,
@@ -35,9 +36,13 @@ export const customerApi = {
     return get(`/api/v1/customers?${params.toString()}`)
   },
   /** 送出客戶建立覆核案件，核准前不建立客戶主檔。 */
-  create(command: CreateCustomerRequest): Promise<ReviewSubmissionResult> {
+  create(
+    command: CreateCustomerRequest,
+    assignedReviewerId: string,
+  ): Promise<ReviewSubmissionResult> {
     return jsonRequest('/api/v1/customers', 'POST', command, {
       'Idempotency-Key': crypto.randomUUID(),
+      ...reviewAssignmentHeaders(assignedReviewerId),
     })
   },
   /** 授權解密自然人目前有效資料，供調整表單回填。 */
@@ -49,15 +54,25 @@ export const customerApi = {
     return get(`/api/v1/customers/${encodeURIComponent(customerId)}`)
   },
   /** 送出包含異動前後快照的客戶修改覆核案件。 */
-  update(customerId: string, command: UpdateCustomerRequest): Promise<ReviewSubmissionResult> {
+  update(
+    customerId: string,
+    command: UpdateCustomerRequest,
+    assignedReviewerId: string,
+  ): Promise<ReviewSubmissionResult> {
     return jsonRequest(`/api/v1/customers/${encodeURIComponent(customerId)}`, 'PUT', command, {
       'Idempotency-Key': crypto.randomUUID(),
+      ...reviewAssignmentHeaders(assignedReviewerId),
     })
   },
   /** 送出客戶邏輯刪除覆核案件，核准前正式資料維持啟用。 */
-  delete(customerId: string, command: DeleteCustomerRequest): Promise<ReviewSubmissionResult> {
+  delete(
+    customerId: string,
+    command: DeleteCustomerRequest,
+    assignedReviewerId: string,
+  ): Promise<ReviewSubmissionResult> {
     return jsonRequest(`/api/v1/customers/${encodeURIComponent(customerId)}`, 'DELETE', command, {
       'Idempotency-Key': crypto.randomUUID(),
+      ...reviewAssignmentHeaders(assignedReviewerId),
     })
   },
 }

@@ -182,12 +182,7 @@ onMounted(initialize)
 </template>
 
 <style scoped lang="scss">
-.lookup-form {
-  margin-top: 4px;
-}
-
 .code-value {
-  overflow-wrap: anywhere;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 </style>

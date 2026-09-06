@@ -10,6 +10,12 @@ public class BusinessException extends RuntimeException {
 		this.error = error;
 	}
 
+	/** 以固定錯誤 enum 的訊息樣板帶入非敏感欄位識別資訊。 */
+	public BusinessException(ErrorCode error, Object... messageArguments) {
+		super(error.message().formatted(messageArguments));
+		this.error = error;
+	}
+
 	public String errorCode() {
 		return error.code();
 	}

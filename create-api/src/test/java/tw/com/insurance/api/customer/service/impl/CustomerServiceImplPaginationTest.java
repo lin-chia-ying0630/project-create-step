@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import tw.com.insurance.api.customer.persistence.CustomerMapper;
-import tw.com.insurance.api.newcontract.codedefinition.service.CodeDefinitionService;
+import tw.com.insurance.api.codedefinition.service.CodeDefinitionService;
 
 class CustomerServiceImplPaginationTest {
 	private final CustomerMapper mapper = mock(CustomerMapper.class);
@@ -25,8 +25,8 @@ class CustomerServiceImplPaginationTest {
 
 		var result = service.findPage("", 1, 2, "customerId,asc");
 
-		assertThat(result.items()).extracting(item -> item.customerId())
-				.containsExactly("customer-001", "customer-002");
+		assertThat(result.items()).extracting(item -> item.customerId()).containsExactly("customer-001",
+				"customer-002");
 		assertThat(result.totalItems()).isEqualTo(3);
 		assertThat(result.totalPages()).isEqualTo(2);
 		assertThat(result.nextCursor()).isNull();
@@ -43,13 +43,11 @@ class CustomerServiceImplPaginationTest {
 
 		var first = service.findPage("", 1, 2, "customerId,asc", "");
 
-		assertThat(first.items()).extracting(item -> item.customerId())
-				.containsExactly("customer-001", "customer-002");
+		assertThat(first.items()).extracting(item -> item.customerId()).containsExactly("customer-001", "customer-002");
 		assertThat(first.hasNext()).isTrue();
 		assertThat(first.nextCursor()).isNotBlank();
 
-		when(mapper.findCustomerCursor("", "customer-002", 3, "asc"))
-				.thenReturn(List.of(row("customer-003")));
+		when(mapper.findCustomerCursor("", "customer-002", 3, "asc")).thenReturn(List.of(row("customer-003")));
 		var second = service.findPage("", 1, 2, "customerId,asc", first.nextCursor());
 
 		assertThat(second.page()).isEqualTo(2);
@@ -61,8 +59,7 @@ class CustomerServiceImplPaginationTest {
 
 	/** 建立清單所需的非敏感 persistence row。 */
 	private static Map<String, Object> row(String customerId) {
-		return Map.of("customer_id", customerId, "customer_type_code", "1", "customer_name", "測試客戶",
-				"nationality_code", "TW", "record_status", "ACTIVE", "created_by", "maker",
-				"updated_by", "checker");
+		return Map.of("customer_id", customerId, "customer_type_code", "1", "customer_name", "測試客戶", "nationality_code",
+				"TW", "record_status", "ACTIVE", "created_by", "maker", "updated_by", "checker");
 	}
 }

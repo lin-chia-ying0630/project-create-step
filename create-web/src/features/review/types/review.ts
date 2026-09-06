@@ -7,11 +7,13 @@ export interface ReviewSubmissionResult {
   operationDescription: string
   businessKey: string
   reviewStatus: string
+  assignedReviewerId: string
   submittedAt: string
 }
 
 export interface ReviewSummary extends ReviewSubmissionResult {
   makerId: string
+  assignedAt: string
   reviewerId: string | null
   reviewedAt: string | null
 }
@@ -30,4 +32,9 @@ export type ReviewPageResult = PageResult<ReviewSummary>
 export interface ReviewOperationOption {
   value: string
   label: string
+}
+
+export interface ReviewAssigneeOption {
+  userId: string
+  userName: string
 }

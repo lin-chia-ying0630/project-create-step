@@ -48,7 +48,8 @@ public record CursorPageRequest(int page, int pageSize, String sortDirection, St
 			String tokenFilterHash = parts[4];
 			String tokenLastId = parts[5];
 			if (nextPage < 2 || tokenPageSize != safePageSize || !direction.equals(tokenDirection)
-					|| !expectedFilterHash.equals(tokenFilterHash) || tokenLastId.isBlank() || tokenLastId.length() > 100)
+					|| !expectedFilterHash.equals(tokenFilterHash) || tokenLastId.isBlank()
+					|| tokenLastId.length() > 100)
 				throw invalidCursor();
 			return new CursorPageRequest(nextPage, safePageSize, direction, tokenLastId, tokenFilterHash);
 		} catch (IllegalArgumentException exception) {
@@ -79,8 +80,8 @@ public record CursorPageRequest(int page, int pageSize, String sortDirection, St
 	/** 只把查詢條件的不可逆摘要放入 token，避免 cursor 洩漏識別值。 */
 	private static String hash(String value) {
 		try {
-			return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-					.digest(value.getBytes(StandardCharsets.UTF_8)));
+			return HexFormat.of()
+					.formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
 		} catch (NoSuchAlgorithmException exception) {
 			throw new IllegalStateException("JVM 不支援 SHA-256", exception);
 		}

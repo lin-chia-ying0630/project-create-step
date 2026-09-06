@@ -1,6 +1,7 @@
 package tw.com.insurance.api.review.dto;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -10,17 +11,15 @@ import java.util.Map;
 public final class ReviewDtos {
 	private ReviewDtos() {
 	}
-	public record ReviewSubmissionResult(String reviewId, String operationType, String operationDescription,
-			String businessKey, String reviewStatus, LocalDateTime submittedAt) {
-	}
 	public record ReviewSummary(String reviewId, String operationType, String operationDescription, String businessKey,
-			String reviewStatus, String makerId, LocalDateTime submittedAt, String reviewerId,
-			LocalDateTime reviewedAt) {
+			String reviewStatus, String makerId, LocalDateTime submittedAt, String assignedReviewerId,
+			LocalDateTime assignedAt, String reviewerId, LocalDateTime reviewedAt) {
 	}
 	public record ReviewDetail(String reviewId, String operationType, String operationDescription, String businessKey,
-			String reviewStatus, String makerId, LocalDateTime submittedAt, String reviewerId, String reviewComment,
-			LocalDateTime reviewedAt, JsonNode payload, Map<String, String> fieldLabels,
-			Map<String, Map<String, String>> fieldValueLabels, JsonNode result) {
+			String reviewStatus, String makerId, LocalDateTime submittedAt, String assignedReviewerId,
+			LocalDateTime assignedAt, String reviewerId, String reviewComment, LocalDateTime reviewedAt,
+			JsonNode payload, Map<String, String> fieldLabels, Map<String, Map<String, String>> fieldValueLabels,
+			JsonNode result) {
 	}
 	public record ReviewDecisionRequest(@Size(max = 500) String comment) {
 	}
@@ -29,5 +28,9 @@ public final class ReviewDtos {
 			String nextCursor, boolean hasNext) {
 	}
 	public record ReviewOperationOption(String value, String label) {
+	}
+	public record ReviewAssigneeOption(String userId, String userName) {
+	}
+	public record ReassignReviewRequest(@NotBlank @Size(max = 100) String assignedReviewerId) {
 	}
 }

@@ -5,15 +5,19 @@ import QueryListPanels from '../../../shared/components/QueryListPanels.vue'
 import SingleQueryForm from '../../../shared/components/SingleQueryForm.vue'
 import SortableTableHeader from '../../../shared/components/SortableTableHeader.vue'
 import StatusMessage from '../../../shared/components/StatusMessage.vue'
-import { sqlFieldMetadataApi } from '../../../shared/api/sqlFieldMetadataApi'
+import ReviewAssigneeAutocomplete from '../../../shared/components/ReviewAssigneeAutocomplete.vue'
 import { createEmptyPageResult } from '../../../shared/utils/pagination'
+import {
+  authorizationState,
+  loadCurrentAuthorization,
+} from '../../authorization/authorizationState'
 import { reviewApi } from '../api/reviewApi'
 import ReviewOperationTabs from '../components/ReviewOperationTabs.vue'
-import type { ReviewDetail, ReviewPageResult } from '../types/review'
+import ReviewSnapshotDialog from '../components/ReviewSnapshotDialog.vue'
+import type { ReviewAssigneeOption, ReviewDetail, ReviewPageResult } from '../types/review'
 
 const reviewPage = ref<ReviewPageResult>(createEmptyPageResult())
 const selected = ref<ReviewDetail | null>(null)
-const detailPanel = ref<HTMLElement | null>(null)
 const selectedOperation = ref('')
 const queryInput = ref('')
 const appliedQuery = ref('')
@@ -23,41 +27,13 @@ const message = ref<string | null>(null)
 const error = ref<string | null>(null)
 const sortField = ref('reviewId')
 const sortDirection = ref<'asc' | 'desc'>('asc')
-const fieldLabels = ref<Record<string, string>>({})
-
-/** 客戶修改覆核以逐欄前後快照呈現，不讓覆核人員閱讀原始 JSON。 */
-const updateSnapshotRows = computed(() => {
-  if (selected.value?.operationType !== 'CUSTOMER_UPDATE') return []
-  const before = selected.value.payload.before as Record<string, unknown> | undefined
-  const after = selected.value.payload.after as Record<string, unknown> | undefined
-  if (!before || !after) return []
-  return Array.from(new Set([...Object.keys(before), ...Object.keys(after)])).map((key) => ({
-    key,
-    before: before[key],
-    after: after[key],
-  }))
-})
-
-/** 客戶建立只呈現實際有值欄位；新版 before／after 與舊版平面快照共用此呈現契約。 */
-const createSnapshotRows = computed(() => {
-  if (selected.value?.operationType !== 'CUSTOMER_CREATE') return []
-  const after = selected.value.payload.after
-  const snapshot =
-    after && typeof after === 'object' ? (after as Record<string, unknown>) : selected.value.payload
-  return Object.entries(snapshot)
-    .filter(([, value]) => value !== null && value !== undefined && value !== '')
-    .map(([key, value]) => ({ key, value }))
-})
-
-/** 客戶刪除顯示送審時完整快照，欄位中文沿用後端 metadata。 */
-const deleteSnapshotRows = computed(() => {
-  if (selected.value?.operationType !== 'CUSTOMER_DELETE') return []
-  const before = selected.value.payload.before
-  if (!before || typeof before !== 'object') return []
-  return Object.entries(before as Record<string, unknown>)
-    .filter(([, value]) => value !== null && value !== undefined && value !== '')
-    .map(([key, value]) => ({ key, value }))
-})
+const assignmentManagement = ref(false)
+const transferDialog = ref<HTMLDialogElement | null>(null)
+const transferReviewId = ref('')
+const reassignedReviewerId = ref('')
+const canManageAssignments = computed(
+  () => authorizationState.current?.roleCodes.includes('ADMIN') ?? false,
+)
 
 let refreshSequence = 0
 let refreshController: AbortController | null = null
@@ -77,6 +53,7 @@ async function refresh(page = reviewPage.value.page) {
       appliedQuery.value,
       selectedOperation.value,
       refreshController.signal,
+      assignmentManagement.value ? 'all' : 'assigned',
     )
     if (sequence !== refreshSequence) return
     if (
@@ -128,15 +105,60 @@ function changeSort(field: string, direction: 'asc' | 'desc') {
   void refresh(1)
 }
 
-/** 取得待覆核 payload，畫面以一格一欄呈現。 */
+/** ADMIN 在本人待辦與獨立轉派管理清單間切換，不改變 Reviewer 的個人待辦契約。 */
+function toggleAssignmentManagement() {
+  assignmentManagement.value = !assignmentManagement.value
+  selected.value = null
+  void refresh(1)
+}
+
+/** 開啟指定待審案件的轉派視窗。 */
+async function openTransfer(reviewId: string) {
+  transferReviewId.value = reviewId
+  reassignedReviewerId.value = ''
+  await nextTick()
+  transferDialog.value?.showModal()
+}
+
+/** 關閉轉派視窗並清除尚未送出的指派資料。 */
+function closeTransfer() {
+  transferDialog.value?.close()
+  transferReviewId.value = ''
+  reassignedReviewerId.value = ''
+}
+
+/** 由案件 API 排除原 Maker 後查詢有效轉派候選人。 */
+function loadReassignmentCandidates(
+  query: string,
+  signal: AbortSignal,
+): Promise<ReviewAssigneeOption[]> {
+  return reviewApi.assigneeOptions(transferReviewId.value, query, signal)
+}
+
+/** 送出 ADMIN 轉派並重新載入全部待審指派清單。 */
+async function confirmTransfer() {
+  if (!transferReviewId.value || !reassignedReviewerId.value) return
+  loading.value = true
+  error.value = null
+  try {
+    await reviewApi.reassign(transferReviewId.value, reassignedReviewerId.value)
+    message.value = `覆核案件 ${transferReviewId.value} 已轉派。`
+    closeTransfer()
+    await refresh(1)
+  } catch (caught) {
+    error.value = caught instanceof Error ? caught.message : '覆核案件轉派失敗'
+  } finally {
+    loading.value = false
+  }
+}
+
+/** 取得待覆核 payload 後，由單一共用快照 modal 呈現。 */
 async function openDetail(reviewId: string) {
   loading.value = true
   error.value = null
   try {
     selected.value = await reviewApi.findById(reviewId)
     comment.value = ''
-    await nextTick()
-    detailPanel.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   } catch (e) {
     error.value = e instanceof Error ? e.message : '覆核明細載入失敗'
   } finally {
@@ -144,56 +166,10 @@ async function openDetail(reviewId: string) {
   }
 }
 
-/** 使用後端設定對照顯示代碼中文；巢狀快照亦使用相同契約遞迴轉換。 */
-function displayValue(value: unknown, fieldName = ''): string {
-  if (value === null || value === undefined || value === '') return '—'
-  if (Array.isArray(value))
-    return JSON.stringify(
-      value.map((item) => localizedValue(item)),
-      null,
-      2,
-    )
-  if (typeof value === 'object') return JSON.stringify(localizedValue(value), null, 2)
-  const description = selected.value?.fieldValueLabels?.[fieldName]?.[String(value)]
-  if (description) return `${String(value)}｜${description}`
-  return String(value)
-}
-
-/** 遞迴套用後端設定值對照，避免 before／after JSON 退回顯示技術代碼。 */
-function localizedValue(value: unknown, fieldName = ''): unknown {
-  if (value === null || value === undefined) return value
-  if (Array.isArray(value)) return value.map((item) => localizedValue(item))
-  if (typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>).map(([key, item]) => [
-        key,
-        localizedValue(item, key),
-      ]),
-    )
-  }
-  const description = selected.value?.fieldValueLabels?.[fieldName]?.[String(value)]
-  return description ? `${String(value)}｜${description}` : value
-}
-
-/** 以後端資料字典將 API 欄位名轉成中文；缺漏時保留原名以便追查。 */
-function displayFieldName(key: string): string {
-  if (selected.value?.operationType === 'CUSTOMER_CREATE' && key === 'contactAddress')
-    return '歷史地址快照（舊欄位）'
-  if (selected.value?.operationType === 'CUSTOMER_CREATE' && key === 'postalCode')
-    return '歷史地址郵遞區號（舊欄位）'
-  return selected.value?.fieldLabels?.[key] ?? fieldLabels.value[key] ?? key
-}
-
-/** 載入全系統欄位中文名稱，不在前端建立欄位對照常數。 */
-async function loadFieldMetadata() {
-  try {
-    const metadata = await sqlFieldMetadataApi.findAll()
-    fieldLabels.value = Object.fromEntries(
-      metadata.map((field) => [field.apiFieldName, field.description]),
-    )
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : '欄位中文名稱載入失敗'
-  }
+/** 關閉共用快照 modal 並清除覆核意見。 */
+function closeDetail() {
+  selected.value = null
+  comment.value = ''
 }
 
 /** 核准案件後重新讀取待辦，正式異動只由後端交易執行。 */
@@ -230,8 +206,9 @@ async function reject() {
   }
 }
 
-onMounted(() => {
-  void Promise.all([refresh(), loadFieldMetadata()])
+onMounted(async () => {
+  await loadCurrentAuthorization()
+  await refresh()
 })
 </script>
 
@@ -263,7 +240,19 @@ onMounted(() => {
       <template #list>
         <div class="panel-title responsive-split-row">
           <h3>待覆核案件</h3>
-          <button class="secondary-button" :disabled="loading" @click="refresh()">重新整理</button>
+          <div class="form-actions">
+            <button
+              v-if="canManageAssignments"
+              class="secondary-button"
+              :disabled="loading"
+              @click="toggleAssignmentManagement"
+            >
+              {{ assignmentManagement ? '返回我的待辦' : '轉派管理' }}
+            </button>
+            <button class="secondary-button" :disabled="loading" @click="refresh()">
+              重新整理
+            </button>
+          </div>
         </div>
         <div class="data-table-scope">
           <table class="data-table">
@@ -293,21 +282,32 @@ onMounted(() => {
                 />
                 <th>送審人</th>
                 <th>送審時間</th>
+                <th>指派覆核人員</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="item in reviewPage.items" :key="item.reviewId">
                 <td>
-                  <button class="secondary-button" @click="openDetail(item.reviewId)">覆核</button>
+                  <button
+                    v-if="assignmentManagement"
+                    class="secondary-button"
+                    @click="openTransfer(item.reviewId)"
+                  >
+                    轉派
+                  </button>
+                  <button v-else class="secondary-button" @click="openDetail(item.reviewId)">
+                    覆核
+                  </button>
                 </td>
                 <td>{{ item.reviewId }}</td>
                 <td>{{ item.operationDescription }}</td>
                 <td>{{ item.businessKey }}</td>
                 <td>{{ item.makerId }}</td>
                 <td>{{ item.submittedAt }}</td>
+                <td>{{ item.assignedReviewerId }}</td>
               </tr>
               <tr v-if="!loading && !reviewPage.items.length">
-                <td colspan="6">目前沒有待覆核案件。</td>
+                <td colspan="7">目前沒有待覆核案件。</td>
               </tr>
             </tbody>
           </table>
@@ -324,70 +324,50 @@ onMounted(() => {
       </template>
     </QueryListPanels>
 
-    <article v-if="selected" ref="detailPanel" class="panel section-gap review-detail-panel">
-      <div class="panel-title">
-        <div>
-          <p class="eyebrow">覆核內容</p>
-          <h3>{{ selected.operationDescription }}</h3>
+    <ReviewSnapshotDialog
+      v-model:comment="comment"
+      :detail="selected"
+      :loading="loading"
+      @close="closeDetail"
+      @approve="approve"
+      @reject="reject"
+    />
+    <dialog ref="transferDialog" class="review-dialog" @cancel.prevent="closeTransfer">
+      <article class="dialog-content">
+        <header class="dialog-header">
+          <div>
+            <p class="eyebrow">REASSIGN REVIEW</p>
+            <h3>轉派覆核案件</h3>
+            <small>{{ transferReviewId }}</small>
+          </div>
+          <button
+            type="button"
+            class="dialog-close"
+            aria-label="關閉轉派視窗"
+            @click="closeTransfer"
+          >
+            ×
+          </button>
+        </header>
+        <ReviewAssigneeAutocomplete
+          v-model="reassignedReviewerId"
+          label="新覆核人員 ID"
+          :disabled="loading"
+          :load-candidates="loadReassignmentCandidates"
+        />
+        <div class="form-actions">
+          <button type="button" class="secondary-button" @click="closeTransfer">取消</button>
+          <button
+            type="button"
+            class="primary-button"
+            :disabled="loading || !reassignedReviewerId"
+            @click="confirmTransfer"
+          >
+            確認轉派
+          </button>
         </div>
-        <small>{{ selected.reviewId }}</small>
-      </div>
-      <div v-if="selected.operationType === 'CUSTOMER_UPDATE'" class="data-table-scope">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>欄位</th>
-              <th>異動前</th>
-              <th>異動後</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in updateSnapshotRows" :key="row.key">
-              <th scope="row">{{ displayFieldName(row.key) }}</th>
-              <td>{{ displayValue(row.before, row.key) }}</td>
-              <td>{{ displayValue(row.after, row.key) }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <dl v-else-if="selected.operationType === 'CUSTOMER_CREATE'" class="review-field-grid">
-        <div v-for="row in createSnapshotRows" :key="row.key">
-          <dt>{{ displayFieldName(row.key) }}</dt>
-          <dd>
-            <pre>{{ displayValue(row.value, row.key) }}</pre>
-          </dd>
-        </div>
-      </dl>
-      <dl v-else-if="selected.operationType === 'CUSTOMER_DELETE'" class="review-field-grid">
-        <div v-for="row in deleteSnapshotRows" :key="row.key">
-          <dt>{{ displayFieldName(row.key) }}</dt>
-          <dd>
-            <pre>{{ displayValue(row.value, row.key) }}</pre>
-          </dd>
-        </div>
-      </dl>
-      <dl v-else class="review-field-grid">
-        <div v-for="(value, key) in selected.payload" :key="key">
-          <dt>{{ displayFieldName(String(key)) }}</dt>
-          <dd>
-            <pre>{{ displayValue(value, String(key)) }}</pre>
-          </dd>
-        </div>
-      </dl>
-      <label class="section-gap"
-        >覆核意見<textarea v-model.trim="comment" maxlength="500" rows="4" />
-      </label>
-      <div class="form-actions review-actions">
-        <button
-          class="secondary-button reject-button"
-          :disabled="loading || !comment"
-          @click="reject"
-        >
-          退回
-        </button>
-        <button class="primary-button" :disabled="loading" @click="approve">核准並套用</button>
-      </div>
-    </article>
+      </article>
+    </dialog>
     <StatusMessage :message="message" type="success" />
     <StatusMessage :message="error" type="error" />
   </section>

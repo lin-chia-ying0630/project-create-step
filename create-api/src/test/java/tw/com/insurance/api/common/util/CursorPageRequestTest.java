@@ -28,9 +28,9 @@ class CursorPageRequestTest {
 		String cursor = CursorPageRequest.of("", 10, "reviewId,desc", "reviewId", "P||CUSTOMER_CREATE")
 				.nextCursor("review-010");
 
-		assertThatThrownBy(() -> CursorPageRequest.of(cursor, 20, "reviewId,desc", "reviewId",
-				"P||CUSTOMER_CREATE")).isInstanceOfSatisfying(BusinessException.class,
-					error -> assertThat(error.errorCode()).isEqualTo("REQ-4002"));
+		assertThatThrownBy(() -> CursorPageRequest.of(cursor, 20, "reviewId,desc", "reviewId", "P||CUSTOMER_CREATE"))
+				.isInstanceOfSatisfying(BusinessException.class,
+						error -> assertThat(error.errorCode()).isEqualTo("REQ-4002"));
 		assertThatThrownBy(() -> CursorPageRequest.of(cursor, 10, "reviewId,desc", "reviewId", "A||"))
 				.isInstanceOf(BusinessException.class);
 		assertThatThrownBy(() -> CursorPageRequest.of("", 10, "operationType,asc", "reviewId", "P||"))
@@ -42,6 +42,6 @@ class CursorPageRequestTest {
 	void shouldRejectMalformedCursor() {
 		assertThatThrownBy(() -> CursorPageRequest.of("not-a-valid-token", 10, "customerId,asc", "customerId", ""))
 				.isInstanceOfSatisfying(BusinessException.class,
-					error -> assertThat(error.errorCode()).isEqualTo("REQ-4002"));
+						error -> assertThat(error.errorCode()).isEqualTo("REQ-4002"));
 	}
 }

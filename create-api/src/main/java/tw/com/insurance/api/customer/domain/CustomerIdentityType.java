@@ -4,10 +4,7 @@ import java.util.Arrays;
 
 /** 客戶可使用的固定身分識別文件類型。 */
 public enum CustomerIdentityType {
-	NATIONAL_ID,
-	RESIDENT_CERTIFICATE,
-	PASSPORT,
-	BUSINESS_REGISTRATION_NO;
+	NATIONAL_ID, RESIDENT_CERTIFICATE, PASSPORT, BUSINESS_REGISTRATION_NO;
 
 	/**
 	 * 將 API 代碼轉為受控的識別文件類型。

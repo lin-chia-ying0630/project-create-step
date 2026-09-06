@@ -12,7 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tw.com.insurance.api.common.BusinessException;
 import tw.com.insurance.api.customer.persistence.CustomerMapper;
-import tw.com.insurance.api.newcontract.codedefinition.service.CodeDefinitionService;
+import tw.com.insurance.api.codedefinition.service.CodeDefinitionService;
 
 class CustomerServiceImplValidationTest {
 	private CustomerServiceImpl service;

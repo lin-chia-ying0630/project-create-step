@@ -186,10 +186,10 @@ onMounted(() => loadPolicies(1))
                     item.newContractStageNameEn
                   }}
                 </td>
-                <td>{{ item.createdBy }}</td>
-                <td>{{ item.createdAt }}</td>
-                <td>{{ item.updatedBy }}</td>
-                <td>{{ item.updatedAt }}</td>
+                <td>{{ item.createdBy || '—' }}</td>
+                <td>{{ item.createdAt || '—' }}</td>
+                <td>{{ item.updatedBy || '—' }}</td>
+                <td>{{ item.updatedAt || '—' }}</td>
                 <td>{{ item.reviewerId || '尚未覆核' }}</td>
                 <td>{{ item.reviewedAt || '尚未覆核' }}</td>
               </tr>

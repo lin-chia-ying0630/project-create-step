@@ -24,7 +24,6 @@ public interface AuthorizationMapper {
 	int countScreen(@Param("screenCode") String screenCode);
 	int insertUser(@Param("userId") String userId, @Param("userName") String userName);
 	int updateUserName(@Param("userId") String userId, @Param("userName") String userName);
-	int deleteUserRoles(@Param("userId") String userId);
 	int deleteUserRole(@Param("userId") String userId, @Param("roleCode") String roleCode);
 	int insertUserRole(@Param("userId") String userId, @Param("roleCode") String roleCode);
 	int deleteRoleScreens(@Param("roleCode") String roleCode);

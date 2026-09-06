@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="tw.com.insurance.api.metadata.persistence.SqlFieldMetadataMapper">
+  <select id="findAllColumns" resultType="tw.com.insurance.api.metadata.persistence.SqlFieldMetadataRow">
+    SELECT table_schema AS tableSchema,
+           table_name AS tableName,
+           column_name AS columnName,
+           column_comment AS description
+      FROM information_schema.columns
+     WHERE table_schema IN ('customer', 'main', 'new_contract')
+       AND table_name &lt;&gt; 'flyway_schema_history'
+     ORDER BY table_schema, table_name, ordinal_position
+  </select>
+</mapper>

@@ -6,6 +6,7 @@ import type {
   UnderwritingReviewPage,
   UnderwritingReviewPreview,
 } from '../types/underwritingReview'
+import { reviewAssignmentHeaders } from '../../../shared/api/reviewerDirectoryApi'
 
 let outcomeCache: UnderwritingOutcomeOption[] | null = null
 let outcomeRequest: Promise<UnderwritingOutcomeOption[]> | null = null
@@ -49,7 +50,15 @@ export const underwritingReviewApi = {
       })
     return outcomeRequest
   },
-  submit(command: UnderwritingDecisionRequest): Promise<ReviewSubmissionResult> {
-    return jsonRequest('/api/v1/new-contract/underwriting-reviews/decisions', 'POST', command)
+  submit(
+    command: UnderwritingDecisionRequest,
+    assignedReviewerId: string,
+  ): Promise<ReviewSubmissionResult> {
+    return jsonRequest(
+      '/api/v1/new-contract/underwriting-reviews/decisions',
+      'POST',
+      command,
+      reviewAssignmentHeaders(assignedReviewerId),
+    )
   },
 }

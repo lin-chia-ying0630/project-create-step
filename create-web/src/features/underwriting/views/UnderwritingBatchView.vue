@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import QueryListPanels from '../../../shared/components/QueryListPanels.vue'
 import StatusMessage from '../../../shared/components/StatusMessage.vue'
+import ReviewAssigneeAutocomplete from '../../../shared/components/ReviewAssigneeAutocomplete.vue'
 import { underwritingBatchApi } from '../api/underwritingBatchApi'
 import type { UnderwritingBatchExecutionSummary } from '../types/underwritingBatch'
 
@@ -13,6 +14,7 @@ const loading = ref(false)
 const message = ref<string | null>(null)
 const error = ref<string | null>(null)
 const executions = ref<UnderwritingBatchExecutionSummary[]>([])
+const assignedReviewerId = ref('')
 
 /** 將輸入的保單與指定執行日送交覆核，不在畫面直接觸發批次。 */
 async function enqueue() {
@@ -23,6 +25,7 @@ async function enqueue() {
     const result = await underwritingBatchApi.enqueue(
       { applicationNo: applicationNo.value.trim(), executionDate: executionDate.value },
       crypto.randomUUID(),
+      assignedReviewerId.value,
     )
     message.value = `保單已依 ${executionDate.value} 執行日送交排程覆核，覆核編號：${result.reviewId}`
     applicationNo.value = ''
@@ -66,9 +69,10 @@ onMounted(refresh)
             >要保書／保單號碼<input v-model="applicationNo" maxlength="32" autocomplete="off"
           /></label>
           <label>執行日<input v-model="executionDate" type="date" /></label>
+          <ReviewAssigneeAutocomplete v-model="assignedReviewerId" :disabled="loading" />
           <button
             class="primary-button"
-            :disabled="loading || !applicationNo.trim() || !executionDate"
+            :disabled="loading || !applicationNo.trim() || !executionDate || !assignedReviewerId"
             @click="enqueue"
           >
             執行承保作業

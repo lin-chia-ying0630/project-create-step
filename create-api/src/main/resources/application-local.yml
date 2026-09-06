@@ -19,7 +19,20 @@ spring:
     password: ${DB_MIGRATION_PASSWORD:${DB_PASSWORD:12345678}}
 mybatis:
   mapper-locations: classpath*:mapper/**/*.xml
-  configuration.map-underscore-to-camel-case: true
+  configuration:
+    map-underscore-to-camel-case: true
+    # 本機亦禁止 MyBatis 原生 Parameters log，避免 Debug 時輸出未遮蔽資料。
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+logging:
+  level:
+    root: info
+    tw.com.insurance.api: info
+    org.mybatis: info
+    java.sql: info
+    java.sql.Connection: info
+    java.sql.Statement: info
+    java.sql.PreparedStatement: info
+    tw.com.insurance.api.common.logging.MaskedSqlLogInterceptor: ${MASKED_SQL_LOG_LEVEL:debug}
 management:
   endpoints.web.exposure.include: health,info
   endpoint.health.probes.enabled: true

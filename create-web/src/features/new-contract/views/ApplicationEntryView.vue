@@ -4,6 +4,7 @@ import PageNavigator from '../../../shared/components/PageNavigator.vue'
 import SectionTabNavigator from '../../../shared/components/SectionTabNavigator.vue'
 import CodeDefinitionSelect from '../../../shared/components/CodeDefinitionSelect.vue'
 import StatusMessage from '../../../shared/components/StatusMessage.vue'
+import ReviewAssigneeAutocomplete from '../../../shared/components/ReviewAssigneeAutocomplete.vue'
 import { codeDefinitionApi } from '../../../shared/api/codeDefinitionApi'
 import type { CodeDefinitionOption } from '../../../shared/types/codeDefinition'
 import { applicationEntryApi } from '../api/applicationEntryApi'
@@ -12,10 +13,11 @@ import type { BeneficiaryInput, CoverageInput } from '../types/applicationEntry'
 import type { ProductDefinitionOption } from '../types/productDefinition'
 import '../../../application-entry.css'
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date())
+const assignedReviewerId = ref('')
 const form = reactive({
   applicationNo: '',
   applicationDate: today,
-  channelCode: 'AGENT',
+  channelCode: '',
   branchCode: '',
   insuranceAgentCode: '',
   applicantCustomerId: '',
@@ -127,12 +129,14 @@ const form = reactive({
 const paymentInstrumentNumber = ref('')
 const loading = ref(false),
   codeLoading = ref(false),
+  channelOptions = ref<CodeDefinitionOption[]>([]),
   currencyOptions = ref<CodeDefinitionOption[]>([]),
   sourceOfFundsOptions = ref<CodeDefinitionOption[]>([]),
   insurancePurposeOptions = ref<CodeDefinitionOption[]>([]),
   attachmentTypeOptions = ref<CodeDefinitionOption[]>([]),
   customerRiskOptions = ref<CodeDefinitionOption[]>([]),
   productRiskOptions = ref<CodeDefinitionOption[]>([]),
+  payerRoleOptions = ref<CodeDefinitionOption[]>([]),
   productOptions = ref<ProductDefinitionOption[]>([]),
   message = ref<string | null>(null),
   error = ref<string | null>(null),
@@ -161,33 +165,40 @@ const totalSum = computed(() =>
   form.coverages.reduce((n, c) => n + (Number(c.sumAssuredAmount) || 0), 0).toLocaleString('zh-TW'),
 )
 
-/** 載入資料庫維護的幣別、資金來源與投保目的，選單只顯示代碼與中文。 */
+/** 載入資料庫維護的通路、要保、風險、附件與繳款人代碼，選單只顯示代碼與中文。 */
 async function loadCodeDefinitionOptions() {
   codeLoading.value = true
   try {
     const [
+      channels,
       currencies,
       sourcesOfFunds,
       insurancePurposes,
       attachmentTypes,
       customerRisks,
       productRisks,
+      payerRoles,
       products,
     ] = await Promise.all([
+      codeDefinitionApi.findActiveOptions('new-contract', 'channel_code'),
       codeDefinitionApi.findActiveOptions('new-contract', 'currency_code'),
       codeDefinitionApi.findActiveOptions('customer-kyc', 'source_of_funds_code'),
       codeDefinitionApi.findActiveOptions('customer-kyc', 'insurance_purpose_code'),
       codeDefinitionApi.findActiveOptions('new-contract', 'attachment_type_code'),
       codeDefinitionApi.findActiveOptions('new-contract', 'customer_risk_level_code'),
       codeDefinitionApi.findActiveOptions('new-contract', 'product_risk_level_code'),
+      codeDefinitionApi.findActiveOptions('initial-premium', 'payer_role_code'),
       productDefinitionApi.findActiveProducts(),
     ])
+    channelOptions.value = channels
+    if (!form.channelCode && channels.length > 0) form.channelCode = channels[0].code
     currencyOptions.value = currencies
     sourceOfFundsOptions.value = sourcesOfFunds
     insurancePurposeOptions.value = insurancePurposes
     attachmentTypeOptions.value = attachmentTypes
     customerRiskOptions.value = customerRisks
     productRiskOptions.value = productRisks
+    payerRoleOptions.value = payerRoles
     productOptions.value = products
   } catch (e) {
     error.value = e instanceof Error ? e.message : '幣別代碼載入失敗'
@@ -313,7 +324,7 @@ async function submit() {
         supplementalDetail: h.supplementalDetail || null,
       }),
     )
-    const result = await applicationEntryApi.create(payload)
+    const result = await applicationEntryApi.create(payload, assignedReviewerId.value)
     message.value = `保單登打已送覆核，覆核編號：${result.reviewId}`
   } catch (e) {
     error.value = e instanceof Error ? e.message : '建立失敗'
@@ -346,7 +357,7 @@ onMounted(loadCodeDefinitionOptions)
           <h3><b>1</b>要保事項與通路資料</h3>
           <small>＊為必填</small>
         </div>
-        <div class="field-grid three-cols">
+        <div class="field-grid">
           <label
             >要保書號碼＊<input
               v-model.trim="form.applicationNo"
@@ -356,14 +367,24 @@ onMounted(loadCodeDefinitionOptions)
           ><label>要保日期＊<input v-model="form.applicationDate" type="date" required /></label
           ><label
             >預定生效日＊<input v-model="form.requestedEffectiveDate" type="date" required /></label
+          ><CodeDefinitionSelect
+            v-model="form.channelCode"
+            label="通路"
+            :options="channelOptions"
+            :loading="codeLoading"
+            required
+          />
+          <label>分公司／服務據點<input v-model.trim="form.branchCode" /></label
           ><label
-            >通路＊<select v-model="form.channelCode">
-              <option value="AGENT">業務員</option>
-              <option value="BANK">銀行保險</option>
-              <option value="WEB">網路投保</option>
-            </select></label
-          ><label>分公司／服務據點<input v-model.trim="form.branchCode" /></label
-          ><label>招攬人員登錄字號<input v-model.trim="form.insuranceAgentCode" /></label>
+            >招攬人員登錄字號<input
+              v-model.trim="form.insuranceAgentCode"
+              inputmode="numeric"
+              maxlength="10"
+              pattern="[0-9]{10}"
+              title="招攬人員登錄字號須為 10 碼半形數字"
+              placeholder="選填，10 碼半形數字"
+              @invalid="activePage = 0"
+          /></label>
         </div>
       </article>
       <article v-show="activePage === 1" class="panel form-section application-sheet">
@@ -413,7 +434,7 @@ onMounted(loadCodeDefinitionOptions)
               移除
             </button>
           </div>
-          <div class="field-grid three-cols">
+          <div class="field-grid">
             <label
               >保障類型＊<select v-model="c.coverageItemType">
                 <option value="BASE">主約</option>
@@ -460,7 +481,7 @@ onMounted(loadCodeDefinitionOptions)
             /></label>
           </div>
         </div>
-        <div class="summary-strip">
+        <div class="field-grid summary-strip">
           <span
             >總保額 <strong>{{ form.currencyCode }} {{ totalSum }}</strong></span
           ><span
@@ -505,7 +526,7 @@ onMounted(loadCodeDefinitionOptions)
               移除
             </button>
           </div>
-          <div class="field-grid three-cols">
+          <div class="field-grid">
             <label
               >指定方式＊<select
                 v-model="b.beneficiaryDesignationCode"
@@ -536,7 +557,11 @@ onMounted(loadCodeDefinitionOptions)
           <h3><b>5</b>被保險人告知事項</h3>
           <small>正式商品應使用核准題庫與適用期間</small>
         </div>
-        <div v-for="(h, i) in form.healthDisclosures" :key="h.questionCode" class="disclosure-row">
+        <div
+          v-for="(h, i) in form.healthDisclosures"
+          :key="h.questionCode"
+          class="field-grid disclosure-row"
+        >
           <span
             >{{ i + 1 }}.
             {{
@@ -564,27 +589,21 @@ onMounted(loadCodeDefinitionOptions)
           <h3><b>6</b>聲明、授權與簽署</h3>
         </div>
         <div class="field-grid">
+          <CodeDefinitionSelect
+            v-model="form.fundsSourceCode"
+            label="保費資金來源"
+            :options="sourceOfFundsOptions"
+            :loading="codeLoading"
+            required
+          />
+          <CodeDefinitionSelect
+            v-model="form.insurancePurposeCode"
+            label="投保目的"
+            :options="insurancePurposeOptions"
+            :loading="codeLoading"
+            required
+          />
           <label
-            >保費資金來源＊<select v-model="form.fundsSourceCode" :disabled="codeLoading">
-              <option
-                v-for="option in sourceOfFundsOptions"
-                :key="option.code"
-                :value="option.code"
-              >
-                {{ option.code }}｜{{ option.description }}
-              </option>
-            </select></label
-          ><label
-            >投保目的＊<select v-model="form.insurancePurposeCode" :disabled="codeLoading">
-              <option
-                v-for="option in insurancePurposeOptions"
-                :key="option.code"
-                :value="option.code"
-              >
-                {{ option.code }}｜{{ option.description }}
-              </option>
-            </select></label
-          ><label
             >簽署方式＊<select v-model="form.signatureMethod">
               <option value="ELECTRONIC">電子簽署</option>
               <option value="PAPER">紙本簽署</option>
@@ -632,7 +651,7 @@ onMounted(loadCodeDefinitionOptions)
           <h3><b>7</b>首期保費授權</h3>
           <small>完整號碼驗證後不保存於要保書</small>
         </div>
-        <div class="field-grid three-cols">
+        <div class="field-grid">
           <label
             >授權方式＊<select
               v-model="form.initialPremiumAuthorization.authorizationTypeCode"
@@ -650,13 +669,13 @@ onMounted(loadCodeDefinitionOptions)
           <label
             >授權人姓名＊<input v-model.trim="form.initialPremiumAuthorization.payerName" required
           /></label>
-          <label
-            >繳款人身分＊<select v-model="form.initialPremiumAuthorization.payerRoleCode">
-              <option value="APPLICANT">要保人</option>
-              <option value="INSURED">被保險人</option>
-              <option value="OTHER">其他關係人</option>
-            </select></label
-          >
+          <CodeDefinitionSelect
+            v-model="form.initialPremiumAuthorization.payerRoleCode"
+            label="繳款人身分"
+            :options="payerRoleOptions"
+            :loading="codeLoading"
+            required
+          />
           <label
             >與要保人關係＊<input
               v-model.trim="form.initialPremiumAuthorization.payerRelationshipCode"
@@ -805,7 +824,7 @@ onMounted(loadCodeDefinitionOptions)
           <h3><b>9</b>投資風險與商品適合度</h3>
           <small>{{ form.investmentProduct ? '投資型商品必填' : '非投資型商品不適用' }}</small>
         </div>
-        <div v-if="form.investmentProduct" class="field-grid three-cols">
+        <div v-if="form.investmentProduct" class="field-grid">
           <label
             >問卷版本＊<input v-model.trim="form.investmentRisk.questionnaireVersion" required
           /></label>
@@ -816,23 +835,21 @@ onMounted(loadCodeDefinitionOptions)
               min="0"
               required
           /></label>
-          <label
-            >客戶風險等級＊<CodeDefinitionSelect
-              v-model="form.investmentRisk.customerRiskLevel"
-              label="客戶風險等級"
-              :options="customerRiskOptions"
-              placeholder="請選擇客戶風險等級"
-              required
-          /></label>
-          <label
-            >商品風險等級＊<CodeDefinitionSelect
-              v-model="form.investmentRisk.productRiskLevel"
-              label="商品風險等級"
-              :options="productRiskOptions"
-              placeholder="由商品定義帶入"
-              required
-              disabled
-          /></label>
+          <CodeDefinitionSelect
+            v-model="form.investmentRisk.customerRiskLevel"
+            label="客戶風險等級"
+            :options="customerRiskOptions"
+            placeholder="請選擇客戶風險等級"
+            required
+          />
+          <CodeDefinitionSelect
+            v-model="form.investmentRisk.productRiskLevel"
+            label="商品風險等級"
+            :options="productRiskOptions"
+            placeholder="由商品定義帶入"
+            required
+            disabled
+          />
           <label
             >適合度結果＊<select v-model="form.investmentRisk.suitable">
               <option :value="true">適合</option>
@@ -889,7 +906,7 @@ onMounted(loadCodeDefinitionOptions)
               移除
             </button>
           </div>
-          <div class="field-grid three-cols">
+          <div class="field-grid">
             <CodeDefinitionSelect
               v-model="attachment.attachmentTypeCode"
               label="附件類型"
@@ -925,8 +942,11 @@ onMounted(loadCodeDefinitionOptions)
             <label>到期日<input v-model="attachment.expiryDate" type="date" /></label>
           </div>
         </div>
+        <div class="field-grid">
+          <ReviewAssigneeAutocomplete v-model="assignedReviewerId" :disabled="loading" />
+        </div>
         <div class="form-actions">
-          <button class="primary-button" :disabled="loading">
+          <button class="primary-button" :disabled="loading || !assignedReviewerId">
             {{ loading ? '送件中…' : '儲存整份要保書並送覆核' }}
           </button>
         </div>

@@ -7,6 +7,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Min;
@@ -184,7 +185,8 @@ public final class NewContractDtos {
 	}
 	public record CreateApplicationRequest(@NotBlank @Size(max = 32) String applicationNo,
 			@NotNull LocalDate applicationDate, @NotBlank @Size(max = 20) String channelCode,
-			@Size(max = 20) String branchCode, @Size(max = 32) String insuranceAgentCode,
+			@Size(max = 20) String branchCode,
+			@Pattern(regexp = "(?:[0-9]{10})?", message = "招攬人員登錄字號須為 10 碼半形數字") String insuranceAgentCode,
 			@NotBlank @Size(max = 36) String applicantCustomerId, @NotBlank @Size(max = 36) String insuredCustomerId,
 			@NotBlank @Size(max = 20) String applicantRelationshipToInsuredCode,
 			@NotBlank @Size(min = 3, max = 3) String currencyCode, @NotBlank @Size(max = 16) String paymentModeCode,

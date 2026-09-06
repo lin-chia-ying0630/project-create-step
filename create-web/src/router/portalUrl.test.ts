@@ -8,6 +8,24 @@ describe('resolvePortalUrl', () => {
     )
   })
 
+  it('本機 localhost 未設定時導向同主機的 5174 統一入口', () => {
+    expect(resolvePortalUrl(undefined, 'http://localhost:5173')).toBe(
+      'http://localhost:5174/',
+    )
+  })
+
+  it('本機區網 IP 未設定時導向同 IP 的 5174 統一入口', () => {
+    expect(resolvePortalUrl(undefined, 'http://192.168.1.104:5173')).toBe(
+      'http://192.168.1.104:5174/',
+    )
+  })
+
+  it('備用 Vite 埠 5176 未設定時同樣導向 5174 統一入口', () => {
+    expect(resolvePortalUrl(undefined, 'http://localhost:5176')).toBe(
+      'http://localhost:5174/',
+    )
+  })
+
   it('正式環境未設定時回到同源 HTTPS，不附加本機開發埠', () => {
     expect(resolvePortalUrl(undefined, 'https://example.code.run')).toBe(
       'https://example.code.run/',
@@ -23,7 +41,7 @@ describe('resolvePortalUrl', () => {
     ).toBe('https://p01--create-web--kkj9gmg9xdcp.code.run/')
   })
 
-  it('無效入口設定不會中斷導向，改回同源 HTTPS', () => {
+  it('正式環境的無效入口設定不會中斷導向，改回同源 HTTPS', () => {
     expect(resolvePortalUrl('not-a-url', 'https://example.code.run')).toBe(
       'https://example.code.run/',
     )

@@ -46,6 +46,21 @@ class WorkflowConsistencyTest(unittest.TestCase):
 
         self.assertEqual(len(CHECKER.REQUIRED_WORKFLOW_DESIGN_GUARDS), len(errors))
 
+    def test_architecture_grill_is_a_required_implementation_guard(self) -> None:
+        """跨功能開發入口若移除 Architecture Gate，治理檢查必須失敗。"""
+        requirements = CHECKER.SKILL_PROHIBITION_GUARDS["implement-full-stack-feature"]
+        errors: list[str] = []
+
+        CHECKER.validate_required_guards(
+            "明確要求實作；不得為湊齊清單建立；只有使用者另外要求時才 commit。",
+            Path("skills/implement-full-stack-feature/SKILL.md"),
+            requirements,
+            errors,
+        )
+
+        self.assertEqual(1, len(errors))
+        self.assertIn("跨功能實作前必須完成架構訪談", errors[0])
+
     def test_invalid_utf8_is_reported_without_crashing(self) -> None:
         """非 UTF-8 文件應回報可理解錯誤，不得中斷整體掃描。"""
         with tempfile.TemporaryDirectory() as directory:

@@ -570,6 +570,40 @@ button:disabled {
 .dialog-content {
   padding: 24px;
 }
+.review-snapshot-dialog .dialog-content {
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+.review-snapshot-table-scope {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.review-snapshot-table {
+  min-width: 760px;
+
+  th[scope='row'] {
+    width: 22%;
+  }
+
+  td {
+    width: 39%;
+    vertical-align: top;
+  }
+
+  .review-value-changed {
+    background: #fde7c7;
+    color: #7c2d12;
+    box-shadow: inset 4px 0 0 #c2410c;
+    font-weight: 700;
+  }
+
+  pre {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-family: inherit;
+  }
+}
 .dialog-header {
   display: flex;
   align-items: flex-start;

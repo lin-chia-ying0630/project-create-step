@@ -15,19 +15,27 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Service;
+import tw.com.insurance.api.codedefinition.application.CodeDefinitionCatalog;
 import tw.com.insurance.api.common.BusinessException;
 import tw.com.insurance.api.common.util.PageSortRequest;
 import tw.com.insurance.api.inquiry.persistence.UnderwritingInquiryMapper;
 import tw.com.insurance.api.inquiry.service.UnderwritingInquiryService;
 import tw.com.insurance.api.inquiry.domain.UnderwritingInquiryErrorCode;
-import tw.com.insurance.api.newcontract.domain.NewContractApplicationStatus;
 import tw.com.insurance.api.inquiry.util.UnderwritingInquiryPdfGenerator;
+import tw.com.insurance.api.newcontract.application.NewContractStageCatalog;
 
 @Service
 public class UnderwritingInquiryServiceImpl implements UnderwritingInquiryService {
 	private final UnderwritingInquiryMapper mapper;
-	public UnderwritingInquiryServiceImpl(UnderwritingInquiryMapper mapper) {
+	private final NewContractStageCatalog stageCatalog;
+	private final CodeDefinitionCatalog codeDefinitionCatalog;
+
+	/** 建立核保照會查詢服務，階段說明只透過新契約 application contract 取得。 */
+	public UnderwritingInquiryServiceImpl(UnderwritingInquiryMapper mapper, NewContractStageCatalog stageCatalog,
+			CodeDefinitionCatalog codeDefinitionCatalog) {
 		this.mapper = mapper;
+		this.stageCatalog = stageCatalog;
+		this.codeDefinitionCatalog = codeDefinitionCatalog;
 	}
 	public InquiryDetail find(String query) {
 		Map<String, Object> row = mapper.findInquiry(query);
@@ -35,7 +43,12 @@ public class UnderwritingInquiryServiceImpl implements UnderwritingInquiryServic
 			throw new BusinessException(UnderwritingInquiryErrorCode.NOT_FOUND);
 		String inquiryNo = text(row, "inquiry_no"), uwStatus = text(row, "underwriting_status"),
 				inquiryStatus = text(row, "inquiry_status");
-		var applicationStatus = NewContractApplicationStatus.fromCode(text(row, "application_status"));
+		var applicationStatus = stageCatalog.findByCode(text(row, "application_status"));
+		var underwritingStatus = stageCatalog.findByCode(uwStatus);
+		Map<String, String> inquiryDescriptions = codeDefinitionCatalog.findActiveDescriptions("underwriting",
+				"inquiry_stage_code");
+		Map<String, String> decisionDescriptions = codeDefinitionCatalog.findActiveDescriptions("underwriting",
+				"underwriting_decision_code");
 		String policyNo = nullableText(row, "policy_no");
 		if (policyNo == null || policyNo.isBlank())
 			throw new BusinessException(UnderwritingInquiryErrorCode.POLICY_NUMBER_NOT_RESERVED);
@@ -48,14 +61,13 @@ public class UnderwritingInquiryServiceImpl implements UnderwritingInquiryServic
 				maskName(text(row, "applicant_name")), maskReference(text(row, "insured_customer_id")),
 				maskName(text(row, "insured_name")), text(row, "product_code"), date(row.get("application_date")),
 				date(row.get("requested_effective_date")), text(row, "currency_code"),
-				decimal(row, "sum_assured_amount"), decimal(row, "premium_amount"),
-				applicationStatus.newContractStageCode(), applicationStatus.newContractStageNameEn(),
-				applicationStatus.newContractStageDescriptionZhTw(), applicationStatus.contractStatusCode(),
-				applicationStatus.contractStatusDescription(), uwStatus, uwDescription(uwStatus),
-				nullableText(row, "underwriting_decision_code"),
-				decisionDescription(nullableText(row, "underwriting_decision_code")), inquiryStatus,
-				inquiryDescription(inquiryStatus), dateTime(row.get("issued_at")), dateTime(row.get("resolved_at")),
-				items);
+				decimal(row, "sum_assured_amount"), decimal(row, "premium_amount"), applicationStatus.stageCode(),
+				applicationStatus.stageNameEn(), applicationStatus.stageDescriptionZhTw(),
+				applicationStatus.contractStatusCode(), applicationStatus.contractStatusDescription(), uwStatus,
+				underwritingStatus.stageDescriptionZhTw(), nullableText(row, "underwriting_decision_code"),
+				decisionDescription(nullableText(row, "underwriting_decision_code"), decisionDescriptions),
+				inquiryStatus, descriptionOf(inquiryStatus, inquiryDescriptions), dateTime(row.get("issued_at")),
+				dateTime(row.get("resolved_at")), items);
 	}
 	public InquiryPdfDocument createPdf(String query) {
 		InquiryDetail detail = find(query);
@@ -72,45 +84,29 @@ public class UnderwritingInquiryServiceImpl implements UnderwritingInquiryServic
 		long totalItems = mapper.countInquiries();
 		if (totalItems == 0)
 			return new InquiryPage(List.of(), 0, query.page(), query.pageSize(), 0);
+		Map<String, String> inquiryDescriptions = codeDefinitionCatalog.findActiveDescriptions("underwriting",
+				"inquiry_stage_code");
 		List<InquirySummary> items = mapper
 				.findInquiryPage(query.offset(), query.pageSize(), query.sortField(), query.sortDirection()).stream()
 				.map(row -> new InquirySummary(text(row, "inquiry_no"), text(row, "application_no"),
 						nullableText(row, "policy_no"), text(row, "inquiry_status"),
-						inquiryDescription(text(row, "inquiry_status")), dateTime(row.get("issued_at")),
+						descriptionOf(text(row, "inquiry_status"), inquiryDescriptions), dateTime(row.get("issued_at")),
 						text(row, "created_by"), dateTime(row.get("created_at")), text(row, "updated_by"),
 						dateTime(row.get("updated_at")), nullableText(row, "reviewer_id"),
 						dateTime(row.get("reviewed_at"))))
 				.toList();
 		return new InquiryPage(items, totalItems, query.page(), query.pageSize(), query.totalPages(totalItems));
 	}
-	private static String uwDescription(String code) {
-		return switch (code) {
-			case "UW" -> "等待照會回覆";
-			case "US" -> "照會完成";
-			case "AS" -> "承保完成";
-			case "NS" -> "照會結束／待核保審查";
-			case "DECLINED" -> "拒保";
-			default -> code;
-		};
-	}
-	private static String inquiryDescription(String code) {
-		return switch (code) {
-			case "UP" -> "照會受理";
-			case "UW" -> "等待照會回覆";
-			case "US" -> "照會完成";
-			case "UN" -> "照會取消";
-			case "UD" -> "照會撤回";
-			default -> code;
-		};
-	}
-	private static String decisionDescription(String code) {
+	/** 核保決定尚未形成時維持既有業務提示；已有代碼時只採資料庫繁中說明。 */
+	private static String decisionDescription(String code, Map<String, String> descriptions) {
 		if (code == null)
 			return "待補件後重新核保";
-		return switch (code) {
-			case "PENDING_DOCUMENT" -> "文件不完整，待補件";
-			case "DECLINED" -> "不予承保";
-			default -> code;
-		};
+		return descriptionOf(code, descriptions);
+	}
+
+	/** 找不到動態代碼時保留原始值，避免查詢既有資料時製造不存在的中文定義。 */
+	private static String descriptionOf(String code, Map<String, String> descriptions) {
+		return descriptions.getOrDefault(code, code);
 	}
 	private static String text(Map<String, Object> row, String key) {
 		return String.valueOf(row.get(key));
